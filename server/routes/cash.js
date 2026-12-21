@@ -8,6 +8,7 @@ import { requirePerm } from '../auth.js';
 import { CASH } from '../settings.js';
 import { bad, notFound, forbidden, str, num, int, round2, nowLocal, todayLocal } from '../util.js';
 import { broadcast } from '../events.js';
+import { backupAfterClosing } from '../backup.js';
 
 const r = Router();
 
@@ -197,6 +198,7 @@ r.post('/cash/sessions/:id/close', requirePerm('cash.own', 'cash.all'), (req, re
     return q.get(`${SESSION_SELECT} WHERE c.id = ?`, id);
   });
   result.breakdown = JSON.parse(result.breakdown);
+  backupAfterClosing();
   broadcast('cash');
   res.json(result);
 });
@@ -273,6 +275,7 @@ r.post('/cash/current/close', requirePerm('cash.own'), (req, res) => {
     return q.get(`${SESSION_SELECT} WHERE c.id = ?`, id);
   });
   result.breakdown = JSON.parse(result.breakdown);
+  backupAfterClosing();
   broadcast('cash');
   res.json(result);
 });

@@ -6,7 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { db, BACKUP_DIR, rawSetting, migrateDatabase } from './db.js';
 import { nowLocal, HttpError } from './util.js';
 
-const KEEP = 60;
+// Sauvegarde automatique toutes les heures : on garde environ 6 jours d'historique.
+const AUTO_EVERY_MIN = 60;
+const KEEP = 150;
+const KEEP_CLOSING = 60;
 const NAME_RE = /^sauvegarde_[\w-]+\.db$/;
 const pad = (n) => String(n).padStart(2, '0');
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -18,6 +21,7 @@ function copyOutside(name) {
   try {
     if (!fs.existsSync(target)) throw new Error('dossier introuvable');
     fs.copyFileSync(path.join(BACKUP_DIR, name), path.join(target, name));
+    pruneDir(target);
     rawSetting.set('backup_last_copy', JSON.stringify({ at: nowLocal(), ok: true, file: name }));
   } catch (e) {
     rawSetting.set('backup_last_copy', JSON.stringify({ at: nowLocal(), ok: false, error: e.message }));
@@ -53,9 +57,29 @@ export function backupPath(name) {
   return fs.existsSync(p) ? p : null;
 }
 
+/** Supprime les plus anciennes sauvegardes automatiques et de fermeture de caisse d'un dossier. */
+function pruneDir(dir) {
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => NAME_RE.test(f))
+    .map((f) => ({ name: f, time: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.time - a.time);
+  for (const [tag, keep] of [['_auto', KEEP], ['_fermeture-caisse', KEEP_CLOSING]]) {
+    for (const f of files.filter((x) => x.name.includes(tag)).slice(keep)) fs.rmSync(path.join(dir, f.name), { force: true });
+  }
+}
+
 function prune() {
-  const auto = listBackups().filter((b) => b.name.includes('_auto'));
-  for (const b of auto.slice(KEEP)) fs.rmSync(path.join(BACKUP_DIR, b.name), { force: true });
+  pruneDir(BACKUP_DIR);
+}
+
+/** Sauvegarde à la fermeture de caisse : un point propre en fin de journée. Ne bloque jamais la fermeture. */
+export function backupAfterClosing() {
+  try {
+    makeBackup('fermeture-caisse');
+  } catch (e) {
+    console.error('Sauvegarde de fermeture de caisse impossible :', e.message);
+  }
 }
 
 export function backupInfo() {
@@ -142,19 +166,19 @@ export function restoreFromBuffer(buf) {
   }
 }
 
-/** Sauvegarde au démarrage puis toutes les 6 heures (si des données existent). */
+/** Sauvegarde au démarrage puis toutes les heures (si des données existent). */
 export function startAutoBackup() {
   const run = () => {
     try {
       const hasData = db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
       if (!hasData) return;
       const last = listBackups().find((b) => b.name.includes('_auto'));
-      if (last && Date.now() - new Date(last.date).getTime() < 5.5 * 3600_000) return;
+      if (last && Date.now() - new Date(last.date).getTime() < (AUTO_EVERY_MIN - 1) * 60_000) return;
       makeBackup('auto');
     } catch (e) {
       console.error('Sauvegarde automatique impossible :', e.message);
     }
   };
   run();
-  setInterval(run, 30 * 60_000).unref();
+  setInterval(run, 5 * 60_000).unref();
 }

@@ -44,7 +44,7 @@ Il fonctionne **en local** : un ordinateur du magasin sert de serveur, et les em
   peut vendre plus cher que le prix fixé mais jamais moins cher, et le prix annoncé au client est figé à l'envoi.
 - **Langues** : français, **arabe** (de droite à gauche) et anglais, au choix de chaque employé ; les tickets
   sortent dans sa langue.
-- **Sauvegardes automatiques** au démarrage puis toutes les 6 heures, copie vers une clé USB ou un dossier
+- **Sauvegardes automatiques** au démarrage puis toutes les heures, plus une à chaque fermeture de caisse, copie vers une clé USB ou un dossier
   synchronisé, **restauration** depuis l'application.
 
 ## Installation
@@ -184,7 +184,7 @@ est mis à jour ; une case vide garde la valeur actuelle.
 
 ## Sauvegardes
 
-- Automatiques dans le dossier `backups` (au démarrage puis toutes les 6 heures, les 60 dernières sont gardées).
+- Automatiques dans le dossier `backups` (au démarrage puis toutes les heures, plus une à chaque fermeture de caisse ; environ 6 jours d'historique gardés, dans le dossier de copie aussi).
 - **Paramètres › Sauvegardes** : sauvegarde immédiate, téléchargement, et **dossier de copie** (clé USB, Google Drive
   pour ordinateur…) où chaque sauvegarde est aussi copiée. **Sans ce dossier, les sauvegardes restent sur le même
   disque que les données.**

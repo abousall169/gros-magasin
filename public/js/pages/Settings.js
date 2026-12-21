@@ -420,7 +420,8 @@ const Backups = {
   },
   template: `
     <div class="stack" style="max-width:820px">
-      <div class="alert"><Icon name="database" /><span>Une sauvegarde automatique est faite au démarrage puis toutes les 6 heures, dans le dossier <b>backups</b> du logiciel. <b>Sans copie ailleurs, les sauvegardes restent sur le même disque que les données</b> : indiquez ci-dessous une clé USB ou un dossier synchronisé (Google Drive pour ordinateur…).</span></div>
+      <div class="alert"><Icon name="database" /><span>Une sauvegarde automatique est faite au démarrage puis toutes les heures, et à chaque fermeture de caisse, dans le dossier <b>backups</b> du logiciel.</span></div>
+      <div v-if="rows && !dir" class="alert" role="alert" :style="{ color: 'var(--credit-ink)' }"><Icon name="database" /><span><b>Aucune copie hors de cet ordinateur.</b> Si l'ordinateur serveur tombe en panne, les données et les sauvegardes sont perdues ensemble. Indiquez ci-dessous un dossier synchronisé avec le cloud (Google Drive pour ordinateur…) ou une clé USB.</span></div>
       <section class="panel">
         <div class="panel-head"><h2>Copier aussi les sauvegardes vers…</h2></div>
         <div class="stack">
