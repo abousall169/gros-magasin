@@ -4,6 +4,9 @@ import { api } from '../api.js';
 import { store, can, onChange, toast, toastError, ask, CASH } from '../store.js';
 import { t, pname, payLabel } from '../i18n.js';
 import { arabicName } from '../translit.js';
+
+/** Nom d'un article dans la langue de l'employé (en arabe : nom arabe saisi, sinon écriture phonétique). */
+const iname = (it) => (store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name);
 import { money, qty, plural, parseNum, round3, when, dateTimeFr, saleNo, MODE_LABEL, TYPE_LABEL } from '../format.js';
 import { route, setQuery } from '../router.js';
 import { Icon, Sheet, Empty, Skeleton, PeriodPicker, periodRange } from '../components/ui.js';
@@ -65,7 +68,7 @@ const RefundDialog = {
         busy.value = false;
       }
     };
-    return { store, qtys, method, restock, reason, busy, methods, left, chosen, invalid, estimate, all, submit, money, qty, plural, pname, payLabel };
+    return { iname, store, qtys, method, restock, reason, busy, methods, left, chosen, invalid, estimate, all, submit, money, qty, plural, pname, payLabel };
   },
   template: `
     <Sheet :title="t('Retour d’articles') + ' — ' + t('Vente') + ' ' + sale.id" size="wide" @close="$emit('close')">
@@ -149,7 +152,7 @@ export const SaleDetail = {
     const canRefund = computed(() => sale.value && sale.value.status !== 'cancelled' && sale.value.items.some((it) => it.qty - it.returned_qty > 1e-9));
     const share = () => openWhatsApp(saleText(sale.value), sale.value.customer_phone);
     const sms = () => openSms(saleText(sale.value), sale.value.customer_phone);
-    return { store, sale, busy, refunding, canRefund, cancel, markReviewed, refunded, share, sms, printTicket, printInvoice, can, money, qty, plural, dateTimeFr, saleNo, MODE_LABEL, TYPE_LABEL, payLabel, reviewText };
+    return { iname, store, sale, busy, refunding, canRefund, cancel, markReviewed, refunded, share, sms, printTicket, printInvoice, can, money, qty, plural, dateTimeFr, saleNo, MODE_LABEL, TYPE_LABEL, payLabel, reviewText };
   },
   template: `
     <Sheet :title="t('Vente') + ' ' + saleNo(id)" size="wide" @close="$emit('close')">
@@ -288,8 +291,7 @@ export default {
     const openId = computed(() => route.query.vente);
     const open = (id) => setQuery({ vente: id });
     const close = () => setQuery({ vente: undefined });
-    const iname = (it) => (store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name);
-    return { iname, store, period, userId, status, creditOnly, reviewOnly, reviewCount, q, users, rows, loading, summary, openId, open, close, load, can, money, when, saleNo, MODE_LABEL };
+    return { store, period, userId, status, creditOnly, reviewOnly, reviewCount, q, users, rows, loading, summary, openId, open, close, load, can, money, when, saleNo, MODE_LABEL };
   },
   template: `
     <div class="page">
