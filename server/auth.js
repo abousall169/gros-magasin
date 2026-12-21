@@ -21,11 +21,28 @@ export function verifyPin(pin, stored) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
+/** Identifiant de connexion : 2 à 40 caractères (lettres, chiffres, point, tiret, souligné, @). */
+export function cleanLogin(value) {
+  const s = String(value ?? '').trim();
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._@-]{0,38}[\p{L}\p{N}]$/u.test(s)) {
+    throw new HttpError(400, "Identifiant invalide : 2 à 40 caractères (lettres, chiffres, point, tiret, souligné ou @).");
+  }
+  return s;
+}
+
+/** Un autre compte actif utilise-t-il déjà cet identifiant ? */
+export function loginTaken(login, exceptId = 0) {
+  return !!q.get('SELECT id FROM users WHERE login = ? COLLATE NOCASE AND active = 1 AND id <> ?', login, exceptId);
+}
+
+/** Nom affiché : prénom + nom. */
+export const fullName = (first, last) => [first, last].map((x) => String(x || '').trim()).filter(Boolean).join(' ');
+
 export function validPin(pin) {
   return typeof pin === 'string' && /^\d{4,8}$/.test(pin);
 }
 
-export const LANGS = ['fr', 'ar', 'en'];
+export const LANGS = ['fr', 'ar'];
 
 // Faux hachage : une connexion avec un nom inconnu prend le même temps qu'avec un nom connu.
 const DUMMY_HASH = hashPin('00000000');
@@ -112,7 +129,7 @@ export function loadUser(req, _res, next) {
   const token = (typeof header === 'string' && header) || readCookie(req, COOKIE);
   if (token) {
     const row = q.get(
-      `SELECT s.token, s.last_seen, u.id, u.name, u.role, u.active, u.lang, u.sell_scope
+      `SELECT s.token, s.last_seen, u.id, u.name, u.first_name, u.last_name, u.login, u.role, u.active, u.lang, u.sell_scope
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token = ?`,
       token,
@@ -123,7 +140,7 @@ export function loadUser(req, _res, next) {
         q.run('DELETE FROM sessions WHERE token = ?', token);
       } else {
         // Le type de vente ne limite que les vendeurs ; les autres rôles ont toujours « all ».
-        req.user = { id: row.id, name: row.name, role: row.role, lang: row.lang || 'fr', sell_scope: row.role === 'seller' && row.sell_scope === 'retail' ? 'retail' : 'all' };
+        req.user = { id: row.id, name: row.name, first_name: row.first_name, last_name: row.last_name, login: row.login, role: row.role, lang: LANGS.includes(row.lang) ? row.lang : 'fr', sell_scope: row.role === 'seller' && row.sell_scope === 'retail' ? 'retail' : 'all' };
         req.perms = permsFor(req.user);
         // Mise à jour de last_seen au plus une fois par minute
         const t = lastTouch.get(token) || 0;

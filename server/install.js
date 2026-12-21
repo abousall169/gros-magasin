@@ -37,8 +37,6 @@ const page = (httpsPort) => `<!doctype html>
  <p class="muted">Ensuite, dans le menu du navigateur : « Ajouter à l'écran d'accueil ».</p></div>
 <div class="card ar" lang="ar"><h2>بالعربية</h2>
  <p>تُنفَّذ هذه الخطوات <b>مرة واحدة</b> على كل هاتف أو جهاز لوحي: (1) حمّل الشهادة، (2) ثبّتها من إعدادات الأمان (أندرويد: «تثبيت شهادة ← شهادة CA»، آيفون: «الملف الشخصي المُنزَّل» ثم «إعدادات الشهادات»)، (3) افتح الصندوق عبر الزر أعلاه. بعد ذلك تعمل الكاميرا والبيع دون اتصال.</p></div>
-<div class="card" lang="en"><h2>In English</h2>
- <p>Do this <b>once</b> per phone or tablet: (1) download the certificate, (2) install it from the security settings (Android: “Install a certificate › CA certificate”; iPhone: “Profile downloaded”, then “Certificate Trust Settings”), (3) open the till with the button above. The camera and offline sales will then work.</p></div>
 <script>document.getElementById('go').href='https://'+location.hostname+':${httpsPort}/'</script>
 </main></body></html>`;
 

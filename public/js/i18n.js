@@ -1,15 +1,15 @@
-// Langues de l'interface : français (par défaut), arabe (de droite à gauche) et anglais.
+// Langues de l'interface : français (par défaut) et arabe (de droite à gauche).
 // Les textes sont écrits en français dans le code : t('Encaisser') renvoie la traduction si elle existe.
 import { store, local } from './store.js';
 import { api } from './api.js';
-import { AR, EN } from './i18n-dict.js';
+import { AR } from './i18n-dict.js';
+import { arabicName } from './translit.js';
 
 export const LANGS = [
   { id: 'fr', label: 'Français', short: 'FR' },
   { id: 'ar', label: 'العربية', short: 'عربي' },
-  { id: 'en', label: 'English', short: 'EN' },
 ];
-const DICT = { ar: AR, en: EN };
+const DICT = { ar: AR };
 
 /** t('Il reste {n} articles', { n: 3 }) */
 export function t(fr, params) {
@@ -32,7 +32,7 @@ export function initLang() {
   applyLang(local.get('lang', 'fr'));
 }
 
-/** Change la langue et la retient pour l'employé connecté. */
+/** Change la langue et la retient pour l'employé connecté (il la règle lui-même depuis « Mon compte »). */
 export function setLang(lang) {
   applyLang(lang);
   if (store.me) {
@@ -41,8 +41,8 @@ export function setLang(lang) {
   }
 }
 
-/** Nom du produit dans la langue choisie (repli sur le nom français). */
-export const pname = (p) => (store.lang === 'ar' && p?.name_ar) || p?.name || '';
+/** En arabe : le nom arabe saisi, sinon le nom français écrit phonétiquement en lettres arabes (canette → كانيت). */
+export const pname = (p) => (store.lang === 'ar' ? arabicName(p?.name || '', p?.name_ar) : p?.name || '');
 
 /** Libellé d'un moyen de paiement (les moyens ajoutés par le gérant restent tels quels). */
 export const payLabel = (m) => (m === 'Espèces' || m === 'Compte client' || m === 'Réglé avant la mise à jour' ? t(m) : m);

@@ -1,10 +1,11 @@
 // Point d'entrée de l'interface : coquille (menu), connexion, pages, hors ligne.
 import { createApp, computed, ref, watch, onMounted, onUnmounted } from './vue.js';
-import { store, can, loadStatus, loadMe, loadProducts, connectEvents, logout, toastError, startSync, syncQueue, onChange } from './store.js';
+import { store, can, loadStatus, loadMe, loadProducts, connectEvents, logout, ask, toastError, startSync, syncQueue, onChange } from './store.js';
 import { api, readQueue, readRejected, retryRejected, dropRejected } from './api.js';
 import { route, go } from './router.js';
 import { initials, money, dateTimeFr } from './format.js';
-import { t, LANGS, setLang, applyLang, initLang } from './i18n.js';
+import { t, applyLang, initLang } from './i18n.js';
+import MyAccount from './components/MyAccount.js';
 import { Icon, Sheet, Toasts, DialogHost } from './components/ui.js';
 import { EndDaySheet } from './components/till.js';
 import Login from './pages/Login.js';
@@ -85,7 +86,7 @@ const RejectedSales = {
 };
 
 const App = {
-  components: { Icon, Sheet, Toasts, DialogHost, Login, RejectedSales, EndDaySheet },
+  components: { Icon, Sheet, Toasts, DialogHost, Login, RejectedSales, EndDaySheet, MyAccount },
   setup() {
     const menuOpen = ref(false);
     const desk = computed(isDesk);
@@ -109,7 +110,6 @@ const App = {
     const navShort = (p) =>
       p.path === '/parametres' && account() ? t('Compte') : p.path === '/caisse' && desk.value ? t('À encaisser') : t(p.short);
     const pageTitle = computed(() => (current.value ? navLabel(current.value) : ''));
-    const nextLang = computed(() => LANGS[(LANGS.findIndex((l) => l.id === store.lang) + 1) % LANGS.length]);
 
     // Caissier : « Total caisse » (ventes − dépenses depuis la dernière fin de journée) dans le menu,
     // et « Terminer la journée » en bas du menu. Mis à jour à chaque encaissement et à chaque dépense.
@@ -150,7 +150,7 @@ const App = {
         window.scrollTo(0, 0);
       },
     );
-    // Langue de l'employé connecté (choisie dans « Mon compte »)
+    // Langue de l'employé connecté (choisie à la création du compte, modifiable dans « Mon compte »)
     watch(
       () => store.me?.lang,
       (l) => {
@@ -182,12 +182,22 @@ const App = {
       await start();
       if (!current.value) go(homePath.value);
     };
+    const showAccount = ref(false);
     const signOut = async () => {
       menuOpen.value = false;
+      const ok = await ask({
+        title: t('Se déconnecter ?'),
+        message: store.pending
+          ? t('Voulez-vous vous déconnecter ? Les {n} vente(s) en attente d’envoi partiront avant la déconnexion.', { n: store.pending })
+          : t('Voulez-vous vous déconnecter ?'),
+        confirm: t('Se déconnecter'),
+        cancel: t('Annuler'),
+      });
+      if (!ok) return;
       await logout();
     };
 
-    return { store, route, pages, current, tabs, menuOpen, pageTitle, navLabel, navShort, nextLang, onLogged, signOut, setLang, initials, ROLE, can, day, ending, loadDay, endDay, money };
+    return { store, route, pages, current, tabs, menuOpen, pageTitle, navLabel, navShort, onLogged, signOut, showAccount, initials, ROLE, can, day, ending, loadDay, endDay, money };
   },
   template: `
     <div v-if="!store.booted" class="boot">{{ t('Chargement…') }}</div>
@@ -216,7 +226,7 @@ const App = {
             <span class="avatar">{{ initials(store.me.name) }}</span>
             <div class="who ellipsis"><strong class="ellipsis">{{ store.me.name }}</strong><span>{{ t(ROLE[store.me.role]) }}</span></div>
           </div>
-          <button type="button" class="btn-rail" @click="setLang(nextLang.id)" :title="t('Langue')"><Icon name="globe" /><span>{{ nextLang.label }}</span></button>
+          <button type="button" class="btn-rail" @click="showAccount = true"><Icon name="sliders" /><span>{{ t('Paramètres') }}</span></button>
           <button type="button" class="btn-rail" @click="signOut"><Icon name="logout" /><span>{{ t('Se déconnecter') }}</span></button>
         </div>
       </aside>
@@ -229,13 +239,12 @@ const App = {
             <Icon :name="store.rejected.length ? 'alert' : 'clock'" size="sm" />{{ store.rejected.length || store.pending }}
           </button>
           <span class="conn" :class="{ off: !store.online }" v-if="!store.online"><i></i></span>
-          <button type="button" class="icon-btn lang-btn" @click="setLang(nextLang.id)" :aria-label="t('Langue')">{{ nextLang.short }}</button>
+          <button type="button" class="icon-btn" @click="showAccount = true" :aria-label="t('Paramètres')"><Icon name="sliders" /></button>
           <button type="button" class="icon-btn" @click="signOut" :aria-label="t('Se déconnecter')"><Icon name="logout" /></button>
         </header>
         <div v-if="!store.online" class="offline-banner" role="status"><Icon name="wifi" size="sm" />{{ store.pending ? t('Hors ligne : les ventes sont gardées sur cet appareil ({n} en attente) et partiront au retour du réseau.', { n: store.pending }) : t('Hors ligne : vous pouvez continuer à vendre. Les ventes partiront au retour du réseau.') }}</div>
         <div v-if="day" class="phone-till">
           <span class="grow">{{ t('Total caisse') }} <b class="num">{{ money(day.breakdown.till_total) }}</b></span>
-          <button type="button" class="btn sm danger" @click="endDay"><Icon name="lock" size="sm" />{{ t('Terminer la journée') }}</button>
         </div>
         <component v-if="current" :is="current.comp" :key="current.path" />
       </div>
@@ -253,12 +262,18 @@ const App = {
             <Icon :name="p.icon" /><div class="main-col"><div class="title">{{ navLabel(p) }}</div></div><Icon name="chevronRight" size="sm" class="flip-rtl" />
           </a>
         </div>
+        <div v-if="day" class="list" style="margin-top:12px">
+          <button type="button" class="list-row click" @click="menuOpen = false; endDay()">
+            <Icon name="lock" /><div class="main-col"><div class="title" style="color:var(--credit-ink)">{{ t('Terminer la journée') }}</div></div><Icon name="chevronRight" size="sm" class="flip-rtl" />
+          </button>
+        </div>
         <div class="row" style="margin-top:16px">
           <span class="avatar">{{ initials(store.me.name) }}</span>
           <div class="grow"><strong>{{ store.me.name }}</strong><div class="xsmall faint">{{ t(ROLE[store.me.role]) }}</div></div>
           <button type="button" class="btn" @click="signOut"><Icon name="logout" />{{ t('Se déconnecter') }}</button>
         </div>
       </Sheet>
+      <Sheet v-if="showAccount" :title="t('Mon compte')" @close="showAccount = false"><MyAccount /></Sheet>
       <RejectedSales v-if="store.showRejected" />
       <EndDaySheet v-if="ending && day" :day="day" @close="ending = false" @ended="loadDay" />
     </div>

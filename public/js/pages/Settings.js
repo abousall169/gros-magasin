@@ -4,9 +4,10 @@ import { api } from '../api.js';
 import { store, can, toast, toastError, ask, loadMe, loadProducts } from '../store.js';
 import { when, initials } from '../format.js';
 import { route, setQuery } from '../router.js';
-import { t, LANGS, setLang } from '../i18n.js';
+import { t } from '../i18n.js';
 import { sendTestTicket } from '../printer.js';
 import { Icon, Sheet, Skeleton } from '../components/ui.js';
+import MyAccount from '../components/MyAccount.js';
 
 const ROLE_HELP = {
   admin: 'Accès complet : prix, bénéfices, réglages, employés.',
@@ -105,16 +106,16 @@ const Users = {
     onMounted(load);
     const edit = (u) => {
       form.value = u
-        ? { id: u.id, name: u.name, role: u.role, active: !!u.active, pin: '', sell_scope: u.sell_scope || 'all' }
-        : { name: '', role: 'cashier', active: true, pin: '', sell_scope: 'all' };
+        ? { id: u.id, first_name: u.first_name, last_name: u.last_name, login: u.login || u.name, role: u.role, active: !!u.active, pin: '', sell_scope: u.sell_scope || 'all', lang: u.lang || 'fr' }
+        : { first_name: '', last_name: '', login: '', role: 'cashier', active: true, pin: '', sell_scope: 'all', lang: 'fr' };
     };
     const save = async () => {
       const f = form.value;
       if (!f.id && !/^\d{4,8}$/.test(f.pin)) return toast('Le code PIN doit contenir 4 à 8 chiffres.', 'error');
       if (f.pin && !/^\d{4,8}$/.test(f.pin)) return toast('Le code PIN doit contenir 4 à 8 chiffres.', 'error');
       try {
-        if (f.id) await api.put(`/users/${f.id}`, { name: f.name, role: f.role, active: f.active, pin: f.pin || undefined, sell_scope: f.sell_scope });
-        else await api.post('/users', { name: f.name, role: f.role, pin: f.pin, sell_scope: f.sell_scope });
+        if (f.id) await api.put(`/users/${f.id}`, { first_name: f.first_name, last_name: f.last_name, login: f.login, role: f.role, active: f.active, pin: f.pin || undefined, sell_scope: f.sell_scope, lang: f.lang });
+        else await api.post('/users', { first_name: f.first_name, last_name: f.last_name, login: f.login, role: f.role, pin: f.pin, sell_scope: f.sell_scope, lang: f.lang });
         toast('Utilisateur enregistré.', 'success');
         form.value = null;
         load();
@@ -131,13 +132,24 @@ const Users = {
       <div v-else class="list">
         <button v-for="u in rows" :key="u.id" type="button" class="list-row" @click="edit(u)" :style="{ opacity: u.active ? 1 : 0.55 }">
           <span class="avatar">{{ initials(u.name) }}</span>
-          <div class="main-col"><div class="title">{{ u.name }}<span v-if="!u.active" class="badge" style="margin-left:6px">Désactivé</span></div><div class="sub">{{ store.roles[u.role] }}<template v-if="u.role === 'seller'"> · {{ u.sell_scope === 'retail' ? 'détail uniquement' : 'détail et gros' }}</template><template v-if="u.last_seen"> · actif {{ when(u.last_seen) }}</template><template v-if="u.devices"> · {{ u.devices }} appareil(s) connecté(s)</template></div></div>
+          <div class="main-col"><div class="title">{{ u.name }}<span v-if="!u.active" class="badge" style="margin-left:6px">Désactivé</span></div><div class="sub">{{ store.roles[u.role] }} · identifiant : {{ u.login || u.name }}<template v-if="u.lang === 'ar'"> · عربي</template><template v-if="u.role === 'seller'"> · {{ u.sell_scope === 'retail' ? 'détail uniquement' : 'détail et gros' }}</template><template v-if="u.last_seen"> · actif {{ when(u.last_seen) }}</template><template v-if="u.devices"> · {{ u.devices }} appareil(s) connecté(s)</template></div></div>
           <Icon name="chevronRight" size="sm" />
         </button>
       </div>
-      <Sheet v-if="form" :title="form.id ? 'Modifier ' + form.name : 'Nouvel employé'" size="narrow" @close="form = null">
+      <Sheet v-if="form" :title="form.id ? 'Modifier ' + form.first_name + ' ' + form.last_name : 'Nouvel employé'" size="narrow" @close="form = null">
         <form id="user-form" class="stack" @submit.prevent="save">
-          <div class="field"><label for="u-name">Nom affiché</label><input id="u-name" class="input" v-model="form.name" required maxlength="60" /></div>
+          <div class="form-grid">
+            <div class="field"><label for="u-first">Prénom</label><input id="u-first" class="input" v-model="form.first_name" required maxlength="60" /></div>
+            <div class="field"><label for="u-last">Nom</label><input id="u-last" class="input" v-model="form.last_name" :required="!form.id" maxlength="60" /></div>
+          </div>
+          <div class="field"><label for="u-login">Identifiant de connexion</label><input id="u-login" class="input" v-model="form.login" required maxlength="40" autocomplete="off" autocapitalize="none" /><span class="hint">L'employé se connecte avec cet identifiant et son code PIN. Il pourra changer lui-même son identifiant et son code PIN, mais pas son prénom ni son nom.</span></div>
+          <div class="field"><span class="label">Langue de l’employé</span>
+            <div class="seg block" role="group" aria-label="Langue de l’employé">
+              <button type="button" :class="{ on: form.lang === 'fr' }" @click="form.lang = 'fr'">Français</button>
+              <button type="button" :class="{ on: form.lang === 'ar' }" @click="form.lang = 'ar'">العربية</button>
+            </div>
+            <span class="hint">Langue de la caisse et des tickets de cet employé. Il pourra la changer lui-même depuis l’icône Paramètres.</span>
+          </div>
           <div class="field"><span class="label">Rôle</span>
             <div class="list" style="border:1px solid var(--line)">
               <label v-for="(label, key) in store.roles" :key="key" class="list-row click" style="cursor:pointer">
@@ -467,50 +479,8 @@ const Backups = {
     </div>`,
 };
 
-const Account = {
-  setup() {
-    const f = ref({ current: '', pin: '', pin2: '' });
-    const busy = ref(false);
-    const save = async () => {
-      if (f.value.pin !== f.value.pin2) return toast(t('Les deux nouveaux codes ne sont pas identiques.'), 'error');
-      busy.value = true;
-      try {
-        await api.post('/auth/change-pin', { current: f.value.current, pin: f.value.pin });
-        f.value = { current: '', pin: '', pin2: '' };
-        toast(t('Code PIN modifié.'), 'success');
-      } catch (e) {
-        toastError(e);
-      } finally {
-        busy.value = false;
-      }
-    };
-    const ROLE = { admin: 'Administrateur', manager: 'Gestionnaire', cashier: 'Caissier', seller: 'Vendeur' };
-    return { f, busy, save, store, LANGS, setLang, ROLE };
-  },
-  template: `
-    <div class="stack loose" style="max-width:520px">
-      <section class="panel">
-        <div class="panel-head"><h2>{{ t('Langue de la caisse') }}</h2></div>
-        <div class="seg block" role="group" :aria-label="t('Langue')">
-          <button v-for="l in LANGS" :key="l.id" type="button" :class="{ on: store.lang === l.id }" @click="setLang(l.id)">{{ l.label }}</button>
-        </div>
-        <p class="xsmall faint" style="margin-top:8px">{{ t('Retenue pour votre compte. Les tickets sortent dans cette langue.') }}</p>
-      </section>
-      <section class="panel">
-        <div class="panel-head"><h2>{{ t('Changer mon code PIN') }}</h2></div>
-        <form class="stack" @submit.prevent="save">
-          <p class="small muted">{{ t('Connecté en tant que {u} ({r}).', { u: store.me.name, r: t(ROLE[store.me.role]) }) }}</p>
-          <div class="field"><label for="a-cur">{{ t('Code PIN actuel') }}</label><input id="a-cur" class="input" type="password" inputmode="numeric" maxlength="8" v-model="f.current" required autocomplete="current-password" /></div>
-          <div class="field"><label for="a-new">{{ t('Nouveau code PIN (4 à 8 chiffres)') }}</label><input id="a-new" class="input" type="password" inputmode="numeric" maxlength="8" v-model="f.pin" required autocomplete="new-password" /></div>
-          <div class="field"><label for="a-new2">{{ t('Confirmez le nouveau code') }}</label><input id="a-new2" class="input" type="password" inputmode="numeric" maxlength="8" v-model="f.pin2" required autocomplete="new-password" /></div>
-          <div><button class="btn primary" :class="{ loading: busy }" :disabled="busy">{{ t('Changer le code') }}</button></div>
-        </form>
-      </section>
-    </div>`,
-};
-
 export default {
-  components: { StoreSettings, PrinterSettings, Users, Devices, Backups, Account },
+  components: { StoreSettings, PrinterSettings, Users, Devices, Backups, Account: MyAccount },
   setup() {
     const tabs = computed(() =>
       [

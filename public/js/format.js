@@ -1,5 +1,6 @@
 // Formatage des montants, quantités, dates — en français.
 import { store } from './store.js';
+import { toArabic } from './translit.js';
 
 const NBSP = ' ';
 const cleanSpaces = (s) => s.replace(/[  ]/g, NBSP);
@@ -41,8 +42,11 @@ export function percent(n) {
 }
 
 /** Pluriel simple : « bouteille » → « bouteilles », « kg » reste « kg ». */
+/** Unité de vente : en arabe, écrite phonétiquement en lettres arabes (canette → كانيت). */
+export const unitName = (unit) => (store.lang === 'ar' ? toArabic(unit) : String(unit ?? ''));
 export function plural(unit, n) {
   const u = String(unit || '');
+  if (store.lang === 'ar') return toArabic(u);
   if (Math.abs(Number(n)) < 2 || u.length <= 2 || /[sxz]$/i.test(u) || /\s/.test(u)) return u;
   return `${u}s`;
 }

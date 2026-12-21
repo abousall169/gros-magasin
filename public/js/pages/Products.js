@@ -21,6 +21,7 @@ import {
   dateFr,
   round3,
 } from '../format.js';
+import { toArabic } from '../translit.js';
 import { route, setQuery } from '../router.js';
 import { Icon, Sheet, Empty, Skeleton, PackQtyInput, useMedia } from '../components/ui.js';
 import { Scanner, PhotoButton } from '../components/camera.js';
@@ -277,7 +278,7 @@ const ProductEditor = {
         toastError(e);
       }
     };
-    return { isNew, f, product, busy, newCategory, canEdit, hints, asProduct, addCategory, save, archive, store, can, UNITS, PACKS, MOVE, money, qty, plural, stockText, dateTimeFr, dateFr, hasPack, listPrice, round3, scanning, autoBarcode, onScan, genBarcodeNow, lots, photos, analyzing, addPhotos, removePhoto, MAX_PHOTOS };
+    return { toArabic, isNew, f, product, busy, newCategory, canEdit, hints, asProduct, addCategory, save, archive, store, can, UNITS, PACKS, MOVE, money, qty, plural, stockText, dateTimeFr, dateFr, hasPack, listPrice, round3, scanning, autoBarcode, onScan, genBarcodeNow, lots, photos, analyzing, addPhotos, removePhoto, MAX_PHOTOS };
   },
   template: `
     <Sheet :title="isNew ? 'Nouveau produit' : (f.name || 'Produit')" size="wide" @close="$emit('close')">
@@ -287,7 +288,7 @@ const ProductEditor = {
           <h3>Le produit</h3>
           <div class="form-grid">
             <div class="field"><label for="p-name">Nom du produit</label><input id="p-name" class="input" v-model="f.name" required maxlength="120" placeholder="Ex. : Huile végétale 1 L" /></div>
-            <div class="field"><label for="p-name-ar">Nom en arabe <span class="faint">(facultatif)</span></label><input id="p-name-ar" class="input" v-model="f.name_ar" dir="rtl" maxlength="120" placeholder="زيت نباتي 1 لتر" /><span class="hint">Affiché aux vendeurs qui utilisent la caisse en arabe, et sur les étiquettes.</span></div>
+            <div class="field"><label for="p-name-ar">Nom en arabe <span class="faint">(facultatif)</span></label><div class="row"><input id="p-name-ar" class="input grow" v-model="f.name_ar" dir="rtl" maxlength="120" :placeholder="toArabic(f.name) || 'زيت نباتي 1 لتر'" /><button type="button" class="btn" :disabled="!f.name" @click="f.name_ar = toArabic(f.name)">Écrire en arabe</button></div><span class="hint">Laissez vide : le nom français est alors écrit automatiquement en lettres arabes (canette → كانيت). Vous pouvez le corriger à la main.</span></div>
             <div class="field"><label for="p-cat">Rayon / catégorie</label>
               <select id="p-cat" class="select" v-model="f.category_id"><option value="">Sans rayon</option><option v-for="c in store.categories" :key="c.id" :value="c.id">{{ c.name }}</option></select>
             </div>

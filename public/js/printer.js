@@ -6,6 +6,7 @@ import { store, CASH } from './store.js';
 import { t, pname, payLabel } from './i18n.js';
 import { money, qty, plural, dateTimeFr, timeFr, saleNo, MODE_LABEL, listPrice, unitLabel } from './format.js';
 import { bars, encode, humanReadable } from './barcode.js';
+import { arabicName } from './translit.js';
 
 const FONT = '"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 const PAD = 12;
@@ -136,7 +137,7 @@ class Ticket {
   }
 }
 
-const itemName = (it) => (store.lang === 'ar' && it.name_ar) || it.name;
+const itemName = (it) => (store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name);
 
 /** Ticket de caisse. */
 export function sendSaleTicket(sale) {

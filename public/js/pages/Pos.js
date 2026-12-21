@@ -17,6 +17,7 @@ import {
   listPrice,
   unitsPer,
   unitLabel,
+  unitName,
   sellsWholesale,
   sellsSemi,
   saleTypes,
@@ -86,7 +87,7 @@ const CartView = {
               </template>
               <button v-else-if="c.canEditPrice" type="button" :class="{ changed: l.custom }" @click="c.editPrice(l)" :title="t('Modifier le prix')">{{ c.money(l.price, { bare: true }) }}</button>
               <span v-else :class="{ changed: l.custom }">{{ c.money(l.price, { bare: true }) }}</span>
-              / {{ l.unit }}
+              / {{ c.unitName(l.unit) }}
             </span>
           </div>
           <div class="l-total">{{ c.money(l.total, { bare: true }) }}</div>
@@ -765,6 +766,7 @@ export default {
       money,
       fmtQty,
       plural,
+      unitName,
     });
 
     return {
@@ -831,6 +833,7 @@ export default {
       sellsSemi,
       hasSemi,
       unitLabel,
+      unitName,
       stockText,
       stockLevel,
       saleNo,
@@ -880,9 +883,9 @@ export default {
               <b v-if="inCart.get(p.id).retail" class="retail" :title="t('Détail')">{{ fmtQty(inCart.get(p.id).retail) }}</b>
             </span>
             <span class="t-prices">
-              <span class="price-line retail" :class="{ active: mode === 'retail' }"><i class="k"></i><b>{{ money(p.retail_price, { bare: true }) }}</b>/ {{ p.unit }}</span>
-              <span v-if="!retailOnly && sellsSemi(p)" class="price-line semi" :class="{ active: mode === 'semi' }"><i class="k"></i><b>{{ money(listPrice(p, 'semi'), { bare: true }) }}</b>/ {{ unitLabel(p, 'semi') }}</span>
-              <span v-if="!retailOnly && sellsWholesale(p)" class="price-line wholesale" :class="{ active: mode === 'wholesale' }"><i class="k"></i><b>{{ money(listPrice(p, 'wholesale'), { bare: true }) }}</b>/ {{ hasPack(p) ? p.pack_unit : p.unit }}</span>
+              <span class="price-line retail" :class="{ active: mode === 'retail' }"><i class="k"></i><b>{{ money(p.retail_price, { bare: true }) }}</b>/ {{ unitName(p.unit) }}</span>
+              <span v-if="!retailOnly && sellsSemi(p)" class="price-line semi" :class="{ active: mode === 'semi' }"><i class="k"></i><b>{{ money(listPrice(p, 'semi'), { bare: true }) }}</b>/ {{ unitName(unitLabel(p, 'semi')) }}</span>
+              <span v-if="!retailOnly && sellsWholesale(p)" class="price-line wholesale" :class="{ active: mode === 'wholesale' }"><i class="k"></i><b>{{ money(listPrice(p, 'wholesale'), { bare: true }) }}</b>/ {{ unitName(hasPack(p) ? p.pack_unit : p.unit) }}</span>
             </span>
             <span class="t-stock" :class="{ low: stockLevel(p) !== 'ok' }">
               {{ stockLevel(p) === 'out' ? t('Rupture de stock') : stockText(p) }}

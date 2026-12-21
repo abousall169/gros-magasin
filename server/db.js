@@ -397,6 +397,17 @@ const MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN sell_scope TEXT NOT NULL DEFAULT 'all' CHECK (sell_scope IN ('all', 'retail'));
   `,
+
+  // v6 : identifiant de connexion distinct du nom. « name » reste le nom affiché partout (prénom + nom) ;
+  // chaque compte existant garde son ancien nom comme identifiant, donc personne n'est bloqué.
+  `
+  ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN login TEXT;
+  UPDATE users SET login = name, first_name = name;
+  -- L'anglais n'existe plus : ces comptes passent en français.
+  UPDATE users SET lang = 'fr' WHERE lang NOT IN ('fr', 'ar');
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

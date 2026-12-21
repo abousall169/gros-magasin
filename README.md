@@ -44,10 +44,16 @@ Il fonctionne **en local** : un ordinateur du magasin sert de serveur, et les em
   peut vendre plus cher que le prix fixé mais jamais moins cher, et le prix annoncé au client est figé à l'envoi.
   Un vendeur peut être limité au **détail uniquement** (*Paramètres › Utilisateurs*) : il ne voit alors aucun
   prix de demi-gros ni de gros, et le serveur refuse ses commandes dans ces modes.
-- **Connexion** : chaque employé tape son **nom** et son **code PIN** ; la liste des employés n'est jamais affichée.
-  Le bouton **Se déconnecter** ferme la session. Après 5 essais ratés sur un même nom, la connexion est bloquée 1 minute.
-- **Langues** : français, **arabe** (de droite à gauche) et anglais, au choix de chaque employé ; les tickets
-  sortent dans sa langue.
+- **Connexion** : chaque employé tape son **identifiant** et son **code PIN** ; la liste des employés n'est jamais affichée.
+  L'identifiant est distinct du nom : le compte a un **prénom** et un **nom** (affichés sur les ventes et les rapports,
+  modifiables seulement par l'administrateur) et un identifiant de connexion. Depuis l'icône **Paramètres**, l'employé
+  peut changer lui-même son identifiant et son code PIN (après confirmation et avec son code actuel), mais pas son
+  prénom ni son nom. Le bouton **Se déconnecter** ferme la session. Après 5 essais ratés sur un même identifiant, la
+  connexion est bloquée 1 minute.
+- **Langues** : français et **arabe** (de droite à gauche). La langue est choisie par l'administrateur à la création du
+  compte de chaque employé (*Paramètres › Utilisateurs*) ; chaque employé peut ensuite la changer lui-même, ainsi que son
+  code PIN, depuis l'icône **Paramètres** (le nom, lui, ne se change pas). Les tickets sortent dans sa langue. En arabe, les noms de produits et les unités sont **écrits en lettres arabes, sans être traduits**
+  (canette → كانيت, carton → كارتون) ; sur la fiche produit, « Écrire en arabe » propose cette écriture, qu'on peut corriger.
 - **Sauvegardes automatiques** au démarrage puis toutes les heures, plus une à chaque fermeture de caisse, copie vers une clé USB ou un dossier
   synchronisé, **restauration** depuis l'application.
 

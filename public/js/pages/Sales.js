@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from '../vue.js';
 import { api } from '../api.js';
 import { store, can, onChange, toast, toastError, ask, CASH } from '../store.js';
 import { t, pname, payLabel } from '../i18n.js';
+import { arabicName } from '../translit.js';
 import { money, qty, plural, parseNum, round3, when, dateTimeFr, saleNo, MODE_LABEL, TYPE_LABEL } from '../format.js';
 import { route, setQuery } from '../router.js';
 import { Icon, Sheet, Empty, Skeleton, PeriodPicker, periodRange } from '../components/ui.js';
@@ -72,7 +73,7 @@ const RefundDialog = {
         <p class="small muted">{{ t('Indiquez la quantité rendue par le client pour chaque article. Le montant remboursé tient compte de la remise du ticket.') }}</p>
         <div class="list" style="border:1px solid var(--line)">
           <div v-for="it in sale.items" :key="it.id" class="list-row">
-            <div class="main-col"><div class="title">{{ (store.lang === 'ar' && it.name_ar) || it.name }}</div><div class="sub">{{ t('Vendu') }} : {{ qty(it.qty) }} {{ plural(it.unit_label, it.qty) }}<template v-if="it.returned_qty > 0"> · {{ t('déjà retourné') }} : {{ qty(it.returned_qty) }}</template></div></div>
+            <div class="main-col"><div class="title">{{ iname(it) }}</div><div class="sub">{{ t('Vendu') }} : {{ qty(it.qty) }} {{ plural(it.unit_label, it.qty) }}<template v-if="it.returned_qty > 0"> · {{ t('déjà retourné') }} : {{ qty(it.returned_qty) }}</template></div></div>
             <button type="button" class="btn sm ghost" :disabled="left(it) <= 0" @click="all(it)">{{ t('Tout') }}</button>
             <input class="input num" style="width:96px" inputmode="decimal" placeholder="0" :disabled="left(it) <= 0" v-model="qtys[it.id]" :aria-label="t('Quantité rendue')" />
           </div>
@@ -175,7 +176,7 @@ export const SaleDetail = {
             <thead><tr><th>{{ t('Produit') }}</th><th>{{ t('Vente') }}</th><th class="num">{{ t('Quantité') }}</th><th class="num">{{ t('Prix') }}</th><th class="num">{{ t('Total') }}</th><th class="num" v-if="can('cost.view')">{{ t('Marge') }}</th></tr></thead>
             <tbody>
               <tr v-for="it in sale.items" :key="it.id">
-                <td class="cell-title">{{ (store.lang === 'ar' && it.name_ar) || it.name }}<div class="cell-sub" v-if="it.returned_qty > 0">{{ t('Retourné') }} : {{ qty(it.returned_qty) }}</div></td>
+                <td class="cell-title">{{ iname(it) }}<div class="cell-sub" v-if="it.returned_qty > 0">{{ t('Retourné') }} : {{ qty(it.returned_qty) }}</div></td>
                 <td><span class="badge" :class="it.sale_type">{{ t(TYPE_LABEL[it.sale_type] || 'Détail') }}</span></td>
                 <td class="num">{{ qty(it.qty) }} {{ plural(it.unit_label, it.qty) }}</td>
                 <td class="num">{{ money(it.unit_price, { bare: true }) }}<div class="cell-sub" v-if="it.unit_price !== it.list_price">{{ t('au lieu de {p}', { p: money(it.list_price, { bare: true }) }) }}</div></td>
@@ -287,7 +288,8 @@ export default {
     const openId = computed(() => route.query.vente);
     const open = (id) => setQuery({ vente: id });
     const close = () => setQuery({ vente: undefined });
-    return { store, period, userId, status, creditOnly, reviewOnly, reviewCount, q, users, rows, loading, summary, openId, open, close, load, can, money, when, saleNo, MODE_LABEL };
+    const iname = (it) => (store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name);
+    return { iname, store, period, userId, status, creditOnly, reviewOnly, reviewCount, q, users, rows, loading, summary, openId, open, close, load, can, money, when, saleNo, MODE_LABEL };
   },
   template: `
     <div class="page">

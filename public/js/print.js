@@ -5,6 +5,7 @@ import { t, pname, payLabel } from './i18n.js';
 import { money, qty, dateTimeFr, timeFr, dateFr, saleNo, amountInWords, MODE_LABEL, TYPE_LABEL, plural, dayLong, listPrice, unitLabel } from './format.js';
 import { hasThermal, sendSaleTicket, sendPaymentReceipt, sendSessionReport } from './printer.js';
 import { barcodeSvg, encode } from './barcode.js';
+import { arabicName } from './translit.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -55,7 +56,7 @@ function storeHeader(center = true) {
 }
 
 const itemQty = (it) => `${qty(it.qty)} ${esc(plural(it.unit_label, it.qty))}`;
-const itemName = (it) => esc((store.lang === 'ar' && it.name_ar) || it.name);
+const itemName = (it) => esc(store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name);
 const dirAttr = () => (store.lang === 'ar' ? ' dir="rtl"' : '');
 
 // ---- Ticket de caisse -----------------------------------------------------------------
@@ -316,7 +317,7 @@ export function labelHTML(p, { w, h, showPrice = true, showAr = true, priceType 
   return `<div class="sticker${cutLines ? ' cut' : ''}" style="width:${w}mm;height:${h}mm">
     <div>
       <div style="${clamp};font-weight:700;font-size:${nameSize}">${esc(p.name)}</div>
-      ${showAr && !small && p.name_ar ? `<div dir="rtl" style="${clamp};-webkit-line-clamp:1;font-size:${nameSize}">${esc(p.name_ar)}</div>` : ''}
+      ${showAr && !small ? `<div dir="rtl" style="${clamp};-webkit-line-clamp:1;font-size:${nameSize}">${esc(arabicName(p.name, p.name_ar))}</div>` : ''}
     </div>
     ${showPrice ? `<div style="font-weight:800;font-size:${priceSize};line-height:1.1">${money(price)}<span style="font-weight:600;font-size:.75em"> / ${esc(unit)}</span></div>` : ''}
     <div class="sticker-code" style="${small ? 'height:9mm' : `max-height:${h * 0.42}mm`}">${barcodeSvg(p.barcode)}</div>
@@ -364,7 +365,7 @@ export function saleText(sale) {
     '',
     ...(sale.items || []).map(
       (it) =>
-        `• ${(store.lang === 'ar' && it.name_ar) || it.name}${typeTag(it) ? ` (${typeTag(it)})` : ''}\n   ${qty(it.qty)} ${plural(it.unit_label, it.qty)} × ${money(it.unit_price)} = ${money(it.total)}`,
+        `• ${store.lang === 'ar' ? arabicName(it.name, it.name_ar) : it.name}${typeTag(it) ? ` (${typeTag(it)})` : ''}\n   ${qty(it.qty)} ${plural(it.unit_label, it.qty)} × ${money(it.unit_price)} = ${money(it.total)}`,
     ),
     '',
     sale.discount > 0 ? `${t('Remise')} : −${money(sale.discount)}` : null,

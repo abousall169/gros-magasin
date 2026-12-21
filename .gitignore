@@ -6,3 +6,6 @@ public/models/
 public/vendor/ort/
 .impeccable/review/
 .impeccable/mocks/
+
+# Liste des employés (peut contenir des codes PIN notés à la main)
+utilisateurs.txt
