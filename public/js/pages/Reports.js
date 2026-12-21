@@ -70,7 +70,8 @@ const CashClosing = {
     const r = ref(null);
     const sessions = ref(null);
     const opening = ref({ float: '', scope: 'me', busy: false });
-    const users = computed(() => store.status?.users || []);
+    const users = ref([]);
+    onMounted(() => api.get('/users/names').then((r) => (users.value = r)).catch(() => {}));
     const load = async () => {
       try {
         r.value = await api.get('/reports/cash', { date: date.value, user_id: userId.value });

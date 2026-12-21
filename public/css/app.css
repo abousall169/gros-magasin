@@ -1317,7 +1317,8 @@ body.locked {
   background: var(--ink);
   border-color: var(--ink);
 }
-.pin-dots.shake {
+.pin-dots.shake,
+.input.shake {
   animation: shake 0.36s;
 }
 @keyframes shake {

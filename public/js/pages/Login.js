@@ -1,12 +1,9 @@
 // Première installation + connexion par code PIN.
-import { ref, computed, onMounted, onUnmounted } from '../vue.js';
+import { ref } from '../vue.js';
 import { api, sessionToken } from '../api.js';
 import { store, loadStatus, toastError } from '../store.js';
-import { initials } from '../format.js';
 import { t, LANGS, setLang } from '../i18n.js';
 import { Icon } from '../components/ui.js';
-
-const ROLE = { admin: 'Administrateur', manager: 'Gestionnaire', cashier: 'Caissier', seller: 'Vendeur' };
 
 const Setup = {
   components: { Icon },
@@ -80,34 +77,23 @@ const PinLogin = {
   components: { Icon },
   emits: ['done'],
   setup(_, { emit }) {
-    const users = computed(() => store.status?.users || []);
-    const user = ref(null);
+    const name = ref('');
     const pin = ref('');
     const error = ref('');
     const shake = ref(false);
     const busy = ref(false);
-    const choose = (u) => {
-      user.value = u;
-      pin.value = '';
-      error.value = '';
-    };
-    const press = (d) => {
+    const submit = async () => {
       if (busy.value) return;
       error.value = '';
-      if (pin.value.length < 8) pin.value += d;
-    };
-    const back = () => {
-      pin.value = pin.value.slice(0, -1);
-    };
-    const submit = async () => {
-      if (pin.value.length < 4 || busy.value) return;
+      if (!name.value.trim()) return (error.value = t('Indiquez votre nom.'));
+      if (!/^\d{4,8}$/.test(pin.value)) return (error.value = t('Le code PIN contient 4 à 8 chiffres.'));
       busy.value = true;
       try {
-        const r = await api.post('/auth/login', { user_id: user.value.id, pin: pin.value });
+        const r = await api.post('/auth/login', { name: name.value.trim(), pin: pin.value });
         sessionToken.set(r.token);
         emit('done');
       } catch (e) {
-        error.value = e.status === 0 ? t('Connexion impossible : l’ordinateur du magasin est injoignable.') : e.message;
+        error.value = e.status === 0 ? t('Connexion impossible : l’ordinateur du magasin est injoignable.') : t(e.message);
         pin.value = '';
         shake.value = true;
         setTimeout(() => (shake.value = false), 400);
@@ -115,56 +101,24 @@ const PinLogin = {
         busy.value = false;
       }
     };
-    const onKey = (e) => {
-      if (!user.value) return;
-      if (/^\d$/.test(e.key)) press(e.key);
-      else if (e.key === 'Backspace') back();
-      else if (e.key === 'Enter') submit();
-      else if (e.key === 'Escape') user.value = null;
-    };
-    onMounted(() => {
-      document.addEventListener('keydown', onKey);
-      if (users.value.length === 1) choose(users.value[0]);
-    });
-    onUnmounted(() => document.removeEventListener('keydown', onKey));
-    return { store, users, user, pin, error, shake, busy, choose, press, back, submit, initials, ROLE, LANGS, setLang };
+    return { store, name, pin, error, shake, busy, submit, LANGS, setLang };
   },
   template: `
     <div class="login">
       <div class="login-head">
         <h1>{{ store.status?.store_name }}</h1>
-        <p>{{ user ? t('Entrez votre code PIN') : t('Qui utilise la caisse ?') }}</p>
+        <p>{{ t('Connectez-vous pour utiliser la caisse') }}</p>
         <div class="lang-switch" role="group" :aria-label="t('Langue')">
           <button v-for="l in LANGS" :key="l.id" type="button" :class="{ on: store.lang === l.id }" @click="setLang(l.id)">{{ l.label }}</button>
         </div>
       </div>
       <div v-if="store.status?.offline" class="login-card narrow"><div class="alert danger"><Icon name="wifi" /><span>{{ t('Connexion impossible : l’ordinateur du magasin est injoignable. Vérifiez le Wi-Fi.') }}</span></div></div>
-      <div v-if="!user" class="login-card">
-        <div class="user-grid">
-          <button v-for="u in users" :key="u.id" type="button" class="user-tile" @click="choose(u)">
-            <span class="avatar">{{ initials(u.name) }}</span>
-            <strong>{{ u.name }}</strong>
-            <span>{{ t(ROLE[u.role]) }}</span>
-          </button>
-        </div>
-      </div>
-      <div v-else class="login-card narrow">
-        <div class="row">
-          <span class="avatar">{{ initials(user.name) }}</span>
-          <div class="grow"><strong>{{ user.name }}</strong><div class="xsmall faint">{{ t(ROLE[user.role]) }}</div></div>
-          <button v-if="users.length > 1" type="button" class="btn ghost sm" @click="user = null"><Icon name="swap" size="sm" />{{ t('Changer') }}</button>
-        </div>
-        <div class="pin-dots" :class="{ shake }" aria-hidden="true" dir="ltr">
-          <i v-for="n in Math.max(4, pin.length)" :key="n" :class="{ on: n <= pin.length }"></i>
-        </div>
+      <form class="login-card narrow stack loose" @submit.prevent="submit">
+        <div class="field"><label for="l-name">{{ t('Votre nom') }}</label><input id="l-name" class="input" v-model="name" required maxlength="60" autocomplete="username" autocapitalize="words" autofocus /></div>
+        <div class="field"><label for="l-pin">{{ t('Code PIN') }}</label><input id="l-pin" class="input lg" class="input" :class="{ shake }" v-model="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required dir="ltr" /></div>
         <p class="pin-error" role="alert">{{ error }}</p>
-        <div class="keypad" dir="ltr">
-          <button v-for="d in ['1','2','3','4','5','6','7','8','9']" :key="d" type="button" @click="press(d)">{{ d }}</button>
-          <button type="button" @click="back" :aria-label="t('Effacer')"><Icon name="backspace" size="lg" /></button>
-          <button type="button" @click="press('0')">0</button>
-          <button type="button" class="ok" :disabled="pin.length < 4 || busy" @click="submit">{{ t('Valider') }}</button>
-        </div>
-      </div>
+        <button class="btn primary lg block" :class="{ loading: busy }" :disabled="busy">{{ t('Se connecter') }}</button>
+      </form>
     </div>`,
 };
 

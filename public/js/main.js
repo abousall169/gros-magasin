@@ -217,7 +217,7 @@ const App = {
             <div class="who ellipsis"><strong class="ellipsis">{{ store.me.name }}</strong><span>{{ t(ROLE[store.me.role]) }}</span></div>
           </div>
           <button type="button" class="btn-rail" @click="setLang(nextLang.id)" :title="t('Langue')"><Icon name="globe" /><span>{{ nextLang.label }}</span></button>
-          <button type="button" class="btn-rail" @click="signOut"><Icon name="swap" /><span>{{ t('Changer d’utilisateur') }}</span></button>
+          <button type="button" class="btn-rail" @click="signOut"><Icon name="logout" /><span>{{ t('Se déconnecter') }}</span></button>
         </div>
       </aside>
 
@@ -230,7 +230,7 @@ const App = {
           </button>
           <span class="conn" :class="{ off: !store.online }" v-if="!store.online"><i></i></span>
           <button type="button" class="icon-btn lang-btn" @click="setLang(nextLang.id)" :aria-label="t('Langue')">{{ nextLang.short }}</button>
-          <button type="button" class="icon-btn" @click="signOut" :aria-label="t('Changer d’utilisateur')"><Icon name="swap" /></button>
+          <button type="button" class="icon-btn" @click="signOut" :aria-label="t('Se déconnecter')"><Icon name="logout" /></button>
         </header>
         <div v-if="!store.online" class="offline-banner" role="status"><Icon name="wifi" size="sm" />{{ store.pending ? t('Hors ligne : les ventes sont gardées sur cet appareil ({n} en attente) et partiront au retour du réseau.', { n: store.pending }) : t('Hors ligne : vous pouvez continuer à vendre. Les ventes partiront au retour du réseau.') }}</div>
         <div v-if="day" class="phone-till">
@@ -256,7 +256,7 @@ const App = {
         <div class="row" style="margin-top:16px">
           <span class="avatar">{{ initials(store.me.name) }}</span>
           <div class="grow"><strong>{{ store.me.name }}</strong><div class="xsmall faint">{{ t(ROLE[store.me.role]) }}</div></div>
-          <button type="button" class="btn" @click="signOut"><Icon name="swap" />{{ t('Changer d’utilisateur') }}</button>
+          <button type="button" class="btn" @click="signOut"><Icon name="logout" />{{ t('Se déconnecter') }}</button>
         </div>
       </Sheet>
       <RejectedSales v-if="store.showRejected" />

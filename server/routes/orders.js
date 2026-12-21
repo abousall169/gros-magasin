@@ -43,6 +43,9 @@ r.post('/orders', requirePerm('orders.send'), (req, res) => {
       if (!p) bad('Un produit du panier est introuvable. Actualisez la page.');
       if (!p.active) bad(`Le produit « ${p.name} » n'est plus en vente.`);
       const saleType = saleTypeOf(it.sale_type);
+      if (req.user.sell_scope === 'retail' && saleType !== 'retail') {
+        bad('Votre compte ne peut vendre qu’au détail (pas de demi-gros ni de gros).');
+      }
       const qty = round3(num(it.qty));
       if (!(qty > 0) || qty > 1e7) bad(`Quantité invalide pour « ${p.name} ».`);
       const listPrice = listPriceFor(p, saleType);

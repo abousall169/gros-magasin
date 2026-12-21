@@ -104,15 +104,17 @@ const Users = {
     };
     onMounted(load);
     const edit = (u) => {
-      form.value = u ? { id: u.id, name: u.name, role: u.role, active: !!u.active, pin: '' } : { name: '', role: 'cashier', active: true, pin: '' };
+      form.value = u
+        ? { id: u.id, name: u.name, role: u.role, active: !!u.active, pin: '', sell_scope: u.sell_scope || 'all' }
+        : { name: '', role: 'cashier', active: true, pin: '', sell_scope: 'all' };
     };
     const save = async () => {
       const f = form.value;
       if (!f.id && !/^\d{4,8}$/.test(f.pin)) return toast('Le code PIN doit contenir 4 à 8 chiffres.', 'error');
       if (f.pin && !/^\d{4,8}$/.test(f.pin)) return toast('Le code PIN doit contenir 4 à 8 chiffres.', 'error');
       try {
-        if (f.id) await api.put(`/users/${f.id}`, { name: f.name, role: f.role, active: f.active, pin: f.pin || undefined });
-        else await api.post('/users', { name: f.name, role: f.role, pin: f.pin });
+        if (f.id) await api.put(`/users/${f.id}`, { name: f.name, role: f.role, active: f.active, pin: f.pin || undefined, sell_scope: f.sell_scope });
+        else await api.post('/users', { name: f.name, role: f.role, pin: f.pin, sell_scope: f.sell_scope });
         toast('Utilisateur enregistré.', 'success');
         form.value = null;
         load();
@@ -129,7 +131,7 @@ const Users = {
       <div v-else class="list">
         <button v-for="u in rows" :key="u.id" type="button" class="list-row" @click="edit(u)" :style="{ opacity: u.active ? 1 : 0.55 }">
           <span class="avatar">{{ initials(u.name) }}</span>
-          <div class="main-col"><div class="title">{{ u.name }}<span v-if="!u.active" class="badge" style="margin-left:6px">Désactivé</span></div><div class="sub">{{ store.roles[u.role] }}<template v-if="u.last_seen"> · actif {{ when(u.last_seen) }}</template><template v-if="u.devices"> · {{ u.devices }} appareil(s) connecté(s)</template></div></div>
+          <div class="main-col"><div class="title">{{ u.name }}<span v-if="!u.active" class="badge" style="margin-left:6px">Désactivé</span></div><div class="sub">{{ store.roles[u.role] }}<template v-if="u.role === 'seller'"> · {{ u.sell_scope === 'retail' ? 'détail uniquement' : 'détail et gros' }}</template><template v-if="u.last_seen"> · actif {{ when(u.last_seen) }}</template><template v-if="u.devices"> · {{ u.devices }} appareil(s) connecté(s)</template></div></div>
           <Icon name="chevronRight" size="sm" />
         </button>
       </div>
@@ -141,6 +143,18 @@ const Users = {
               <label v-for="(label, key) in store.roles" :key="key" class="list-row click" style="cursor:pointer">
                 <input type="radio" :value="key" v-model="form.role" style="width:20px;height:20px;accent-color:var(--rail)" />
                 <div class="main-col"><div class="title">{{ label }}</div><div class="sub" style="white-space:normal">{{ ROLE_HELP[key] }}</div></div>
+              </label>
+            </div>
+          </div>
+          <div class="field" v-if="form.role === 'seller'"><span class="label">Type de vente</span>
+            <div class="list" style="border:1px solid var(--line)">
+              <label class="list-row click" style="cursor:pointer">
+                <input type="radio" value="all" v-model="form.sell_scope" style="width:20px;height:20px;accent-color:var(--rail)" />
+                <div class="main-col"><div class="title">Vendeur détail et gros</div><div class="sub" style="white-space:normal">Vend au détail et en gros (et en demi-gros si le produit en a un), comme avant.</div></div>
+              </label>
+              <label class="list-row click" style="cursor:pointer">
+                <input type="radio" value="retail" v-model="form.sell_scope" style="width:20px;height:20px;accent-color:var(--rail)" />
+                <div class="main-col"><div class="title">Vendeur détail uniquement</div><div class="sub" style="white-space:normal">Ne voit que les prix de détail. Ne peut vendre ni en demi-gros ni en gros.</div></div>
               </label>
             </div>
           </div>

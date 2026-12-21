@@ -392,6 +392,11 @@ const MIGRATIONS = [
   CREATE INDEX idx_sale_items_sale ON sale_items(sale_id);
   CREATE INDEX idx_sale_items_product ON sale_items(product_id);
   `,
+
+  // v5 : type de vente par vendeur. 'all' = détail, demi-gros et gros ; 'retail' = détail uniquement.
+  `
+  ALTER TABLE users ADD COLUMN sell_scope TEXT NOT NULL DEFAULT 'all' CHECK (sell_scope IN ('all', 'retail'));
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -27,26 +27,34 @@ export function validPin(pin) {
 
 export const LANGS = ['fr', 'ar', 'en'];
 
+// Faux hachage : une connexion avec un nom inconnu prend le même temps qu'avec un nom connu.
+const DUMMY_HASH = hashPin('00000000');
+export function burnTime(pin) {
+  verifyPin(pin, DUMMY_HASH);
+}
+
 // --- Limitation des tentatives de connexion (en mémoire) --------------------
-const attempts = new Map(); // userId -> { count, until }
-export function checkLoginAllowed(userId) {
-  const a = attempts.get(userId);
+// La clé est un nom d'employé (en minuscules) ou une adresse d'appareil : un nom qui n'existe pas est limité aussi.
+const attempts = new Map(); // clé -> { count, until }
+export function checkLoginAllowed(key) {
+  const a = attempts.get(key);
   if (a && a.until > Date.now()) {
     const s = Math.ceil((a.until - Date.now()) / 1000);
     throw new HttpError(429, `Trop d'essais. Réessayez dans ${s} secondes.`);
   }
 }
-export function loginFailed(userId) {
-  const a = attempts.get(userId) || { count: 0, until: 0 };
+export function loginFailed(key, limit = 5) {
+  const a = attempts.get(key) || { count: 0, until: 0 };
   a.count++;
-  if (a.count >= 5) {
+  if (a.count >= limit) {
     a.until = Date.now() + 60_000;
     a.count = 0;
   }
-  attempts.set(userId, a);
+  attempts.set(key, a);
+  if (attempts.size > 5000) attempts.clear();
 }
-export function loginSucceeded(userId) {
-  attempts.delete(userId);
+export function loginSucceeded(key) {
+  attempts.delete(key);
 }
 
 // --- Sessions ----------------------------------------------------------------
@@ -104,7 +112,7 @@ export function loadUser(req, _res, next) {
   const token = (typeof header === 'string' && header) || readCookie(req, COOKIE);
   if (token) {
     const row = q.get(
-      `SELECT s.token, s.last_seen, u.id, u.name, u.role, u.active, u.lang
+      `SELECT s.token, s.last_seen, u.id, u.name, u.role, u.active, u.lang, u.sell_scope
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token = ?`,
       token,
@@ -114,7 +122,8 @@ export function loadUser(req, _res, next) {
       if (row.last_seen < limit) {
         q.run('DELETE FROM sessions WHERE token = ?', token);
       } else {
-        req.user = { id: row.id, name: row.name, role: row.role, lang: row.lang || 'fr' };
+        // Le type de vente ne limite que les vendeurs ; les autres rôles ont toujours « all ».
+        req.user = { id: row.id, name: row.name, role: row.role, lang: row.lang || 'fr', sell_scope: row.role === 'seller' && row.sell_scope === 'retail' ? 'retail' : 'all' };
         req.perms = permsFor(req.user);
         // Mise à jour de last_seen au plus une fois par minute
         const t = lastTouch.get(token) || 0;

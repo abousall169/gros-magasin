@@ -270,7 +270,7 @@ export default {
     onMounted(() => {
       load();
       off = onChange('sales', load);
-      if (can('sales.all')) users.value = store.status?.users || [];
+      if (can('sales.all')) api.get('/users/names').then((r) => (users.value = r)).catch(() => {});
     });
     onUnmounted(() => off?.());
 

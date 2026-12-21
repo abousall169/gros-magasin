@@ -3,6 +3,7 @@ import { q, tx } from '../db.js';
 import {
   hashPin,
   verifyPin,
+  burnTime,
   validPin,
   createSession,
   destroySession,
@@ -15,19 +16,18 @@ import {
   LANGS,
 } from '../auth.js';
 import { getSettings, updateSettings, paymentMethods, ROLES } from '../settings.js';
-import { bad, str, int, nowLocal, HttpError } from '../util.js';
+import { bad, str, nowLocal, HttpError } from '../util.js';
 import { seedDemo } from '../demo.js';
 import { broadcast } from '../events.js';
 
 const r = Router();
 
-/** Informations publiques pour l'écran de connexion. */
+/** Informations publiques pour l'écran de connexion (la liste des employés n'en fait pas partie). */
 r.get('/status', (req, res) => {
   const s = getSettings();
   res.json({
     needsSetup: q.val('SELECT COUNT(*) FROM users') === 0,
     store_name: s.store_name,
-    users: q.all('SELECT id, name, role FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE'),
     loggedIn: !!req.user,
   });
 });
@@ -64,17 +64,22 @@ r.post('/setup', (req, res) => {
   res.json({ ok: true, token });
 });
 
+/** Connexion par nom + code PIN. Le message d'erreur est le même que le nom existe ou non. */
 r.post('/login', (req, res) => {
-  const userId = int(req.body?.user_id);
+  const name = str(req.body?.name, 60) || bad('Indiquez votre nom.');
   const pin = String(req.body?.pin || '');
-  const user = userId && q.get('SELECT * FROM users WHERE id = ? AND active = 1', userId);
-  if (!user) bad('Utilisateur introuvable.');
-  checkLoginAllowed(user.id);
-  if (!verifyPin(pin, user.pin_hash)) {
-    loginFailed(user.id);
-    throw new HttpError(401, 'Code PIN incorrect.');
+  const key = `name:${name.toLowerCase()}`;
+  const device = `ip:${req.ip}`;
+  checkLoginAllowed(key);
+  checkLoginAllowed(device);
+  const user = q.get('SELECT * FROM users WHERE name = ? COLLATE NOCASE AND active = 1', name);
+  if (!user) burnTime(pin);
+  if (!user || !verifyPin(pin, user.pin_hash)) {
+    loginFailed(key);
+    loginFailed(device, 20);
+    throw new HttpError(401, 'Nom ou code PIN incorrect.');
   }
-  loginSucceeded(user.id);
+  loginSucceeded(key);
   // Le jeton sert uniquement à renvoyer plus tard les ventes faites hors ligne au nom de cet employé.
   const token = createSession(res, user.id, req.headers['user-agent']);
   res.json({ ok: true, token });

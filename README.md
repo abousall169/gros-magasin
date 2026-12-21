@@ -42,6 +42,10 @@ Il fonctionne **en local** : un ordinateur du magasin sert de serveur, et les em
   tous les vendeurs, en temps réel, en choisit une et l'encaisse **sans pouvoir la modifier**).
   Vendeur et caissier ne voient que la caisse et ne voient pas les prix d'achat ni les bénéfices ; le vendeur
   peut vendre plus cher que le prix fixé mais jamais moins cher, et le prix annoncé au client est figé à l'envoi.
+  Un vendeur peut être limité au **détail uniquement** (*Paramètres › Utilisateurs*) : il ne voit alors aucun
+  prix de demi-gros ni de gros, et le serveur refuse ses commandes dans ces modes.
+- **Connexion** : chaque employé tape son **nom** et son **code PIN** ; la liste des employés n'est jamais affichée.
+  Le bouton **Se déconnecter** ferme la session. Après 5 essais ratés sur un même nom, la connexion est bloquée 1 minute.
 - **Langues** : français, **arabe** (de droite à gauche) et anglais, au choix de chaque employé ; les tickets
   sortent dans sa langue.
 - **Sauvegardes automatiques** au démarrage puis toutes les heures, plus une à chaque fermeture de caisse, copie vers une clé USB ou un dossier

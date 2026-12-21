@@ -56,7 +56,7 @@ const CartView = {
           <button v-if="closable" type="button" class="icon-btn" @click="$emit('close')" :aria-label="t('Fermer le panier')"><Icon name="x" /></button>
         </div>
         <div v-if="c.cart.order" class="order-tag"><Icon name="receipt" size="sm" />{{ t('Commande n° {n} · vendeur {s}', { n: c.cart.order.id, s: c.cart.order.seller_name }) }}</div>
-        <div class="mode-switch" :class="{ three: c.hasSemi }" role="group" :aria-label="t('Mode de vente')">
+        <div v-if="!c.retailOnly" class="mode-switch" :class="{ three: c.hasSemi }" role="group" :aria-label="t('Mode de vente')">
           <button type="button" class="retail" :class="{ on: c.mode === 'retail' }" @click="c.setMode('retail')">{{ t('Détail') }}</button>
           <button v-if="c.hasSemi" type="button" class="semi" :class="{ on: c.mode === 'semi' }" @click="c.setMode('semi')">{{ t('Demi-gros') }}</button>
           <button type="button" class="wholesale" :class="{ on: c.mode === 'wholesale' }" @click="c.setMode('wholesale')">{{ t('Gros') }}</button>
@@ -128,7 +128,10 @@ const CartView = {
 export default {
   components: { Icon, Sheet, Empty, CartView, CustomerPicker, Scanner, Recognize, PhotoButton },
   setup() {
-    const mode = ref(modeOf(local.get('mode', 'retail')));
+    // Vendeur limité au détail : ni demi-gros ni gros (le serveur le refuse aussi).
+    const retailOnly = computed(() => store.me?.sell_scope === 'retail');
+    const allowedMode = (m) => (retailOnly.value ? 'retail' : modeOf(m));
+    const mode = ref(allowedMode(local.get('mode', 'retail')));
     const saved = local.get('cart', null);
     const cart = reactive({
       client_id: saved?.client_id || newId(),
@@ -226,7 +229,7 @@ export default {
           price,
           custom: it.unit_price !== null && it.unit_price !== undefined,
           total: roundMoney(Number(it.qty) * price),
-          canToggle: saleTypes(p).length > 1,
+          canToggle: !retailOnly.value && saleTypes(p).length > 1,
           warn,
         };
       }),
@@ -335,7 +338,7 @@ export default {
       const it = cart.items.find((i) => i.key === l.key);
       if (!it) return;
       const p = byId.value.get(it.product_id);
-      const types = p ? saleTypes(p) : ['retail'];
+      const types = p && !retailOnly.value ? saleTypes(p) : ['retail'];
       const at = types.indexOf(it.sale_type);
       it.sale_type = types[(at + 1) % types.length] || 'retail';
       it.unit_price = null;
@@ -371,6 +374,7 @@ export default {
     // (ex. 2 cartons de boisson au prix de gros + 5 bouteilles au prix de détail).
     // Chaque ligne garde son type ; le bouton Gros / Détail de la ligne la bascule seule.
     const setMode = (m) => {
+      if (retailOnly.value) m = 'retail';
       if (m === mode.value) return;
       mode.value = m;
       if (cart.items.length) {
@@ -418,7 +422,7 @@ export default {
       cart.discount = h.discount || 0;
       cart.note = h.note || '';
       cart.order = h.order || null;
-      mode.value = modeOf(h.mode);
+      mode.value = allowedMode(h.mode);
       held.value = held.value.filter((x) => x.id !== h.id);
       local.set('held', held.value);
       showHeld.value = false;
@@ -465,7 +469,7 @@ export default {
       cart.discount = 0;
       cart.note = o.note || '';
       cart.order = null;
-      mode.value = modeOf(o.mode);
+      mode.value = allowedMode(o.mode);
     };
     const sendOrder = async () => {
       if (!cart.items.length || sending.value) return;
@@ -731,6 +735,7 @@ export default {
         return ty.join() === 'wholesale,retail' ? 'Gros + détail' : ty.map(typeLabel).join(' + ');
       }),
       hasSemi,
+      retailOnly,
       typeLabel,
       lines,
       subtotal,
@@ -765,6 +770,7 @@ export default {
     return {
       store,
       ctx,
+      retailOnly,
       mode,
       cart,
       search,
@@ -847,7 +853,7 @@ export default {
             </div>
             <button type="button" class="btn icon-only cam-btn" @click="scanning = true" :title="t('Scanner un code-barres')" :aria-label="t('Scanner un code-barres')"><Icon name="scan" /></button>
             <PhotoButton cls="btn icon-only cam-btn" icon="camera" :title="t('Reconnaître par photo')" @file="photo = $event" />
-            <div class="mode-switch hide-desktop-cart" :class="{ three: hasSemi }" role="group" :aria-label="t('Mode de vente')">
+            <div v-if="!retailOnly" class="mode-switch hide-desktop-cart" :class="{ three: hasSemi }" role="group" :aria-label="t('Mode de vente')">
               <button type="button" class="retail" :class="{ on: mode === 'retail' }" @click="setMode('retail')">{{ t('Détail') }}</button>
               <button v-if="hasSemi" type="button" class="semi" :class="{ on: mode === 'semi' }" @click="setMode('semi')">{{ t('Demi-gros') }}</button>
               <button type="button" class="wholesale" :class="{ on: mode === 'wholesale' }" @click="setMode('wholesale')">{{ t('Gros') }}</button>
@@ -875,8 +881,8 @@ export default {
             </span>
             <span class="t-prices">
               <span class="price-line retail" :class="{ active: mode === 'retail' }"><i class="k"></i><b>{{ money(p.retail_price, { bare: true }) }}</b>/ {{ p.unit }}</span>
-              <span v-if="sellsSemi(p)" class="price-line semi" :class="{ active: mode === 'semi' }"><i class="k"></i><b>{{ money(listPrice(p, 'semi'), { bare: true }) }}</b>/ {{ unitLabel(p, 'semi') }}</span>
-              <span v-if="sellsWholesale(p)" class="price-line wholesale" :class="{ active: mode === 'wholesale' }"><i class="k"></i><b>{{ money(listPrice(p, 'wholesale'), { bare: true }) }}</b>/ {{ hasPack(p) ? p.pack_unit : p.unit }}</span>
+              <span v-if="!retailOnly && sellsSemi(p)" class="price-line semi" :class="{ active: mode === 'semi' }"><i class="k"></i><b>{{ money(listPrice(p, 'semi'), { bare: true }) }}</b>/ {{ unitLabel(p, 'semi') }}</span>
+              <span v-if="!retailOnly && sellsWholesale(p)" class="price-line wholesale" :class="{ active: mode === 'wholesale' }"><i class="k"></i><b>{{ money(listPrice(p, 'wholesale'), { bare: true }) }}</b>/ {{ hasPack(p) ? p.pack_unit : p.unit }}</span>
             </span>
             <span class="t-stock" :class="{ low: stockLevel(p) !== 'ok' }">
               {{ stockLevel(p) === 'out' ? t('Rupture de stock') : stockText(p) }}
