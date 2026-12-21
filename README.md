@@ -129,6 +129,10 @@ pour que l'adresse ne change pas d'un jour à l'autre.
   attente s'affichent dans le bandeau au-dessus des produits et les commandes envoyées dans la bande du panier.
   La vente garde les deux noms : les rapports « par vendeur » comptent
   le vendeur, la fin de journée compte le caissier.
+- **Gérant et administrateur** : comme un vendeur, ils **envoient leurs ventes à la caisse** (bouton « Envoyer à la
+  caisse ») et c'est le caissier qui les encaisse ; la vente s'ajoute alors à son Total caisse. Pour qu'ils encaissent
+  eux-mêmes, cochez « Le gérant et l'administrateur peuvent encaisser eux-mêmes » dans *Paramètres › Magasin & ventes* :
+  leurs ventes comptent alors dans leur propre caisse, pas dans celle du caissier.
 - **Journée du caissier** : rien à ouvrir le matin. Dans le menu de gauche, sous le nom du magasin, le
   **Total caisse** = total des ventes encaissées − dépenses, depuis la dernière fin de journée (il se met à jour
   à chaque encaissement et à chaque dépense ; sur téléphone, il est dans un bandeau sous la barre du haut).

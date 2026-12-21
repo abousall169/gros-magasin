@@ -120,7 +120,7 @@ const CartView = {
           <button type="button" class="btn icon-only" :disabled="!c.lines.length" @click="c.hold()" :title="t('Mettre en attente')" :aria-label="t('Mettre en attente')"><Icon name="pause" /></button>
           <button type="button" class="btn" :disabled="!c.lines.length" @click="c.proforma()" :title="t('Facture proforma')" :aria-label="t('Facture proforma')"><Icon name="file" /></button>
           <button type="button" class="btn" :disabled="!c.lines.length" @click="c.clear()" :title="t('Vider le panier')" :aria-label="t('Vider le panier')"><Icon name="trash" /></button>
-          <button v-if="c.canCash" type="button" class="btn mode lg" :disabled="!c.lines.length" @click="c.openPay()">{{ t('Encaisser') }}</button>
+          <button v-if="c.canCash && !c.mustSend" type="button" class="btn mode lg" :disabled="!c.lines.length" @click="c.openPay()">{{ t('Encaisser') }}</button>
           <button v-else type="button" class="btn mode lg" :class="{ loading: c.sending }" :disabled="!c.lines.length || c.sending" @click="c.sendOrder()"><Icon name="swap" />{{ t('Envoyer à la caisse') }}</button>
         </div>
       </div>
@@ -170,6 +170,8 @@ export default {
     const canDiscount = computed(() => can('price.edit'));
     // Le caissier (et le gérant) encaisse ; le vendeur envoie le panier à la caisse
     const canCash = computed(() => can('pos'));
+    // Gérant et administrateur : par défaut ils envoient la vente à la caisse (le caissier l'encaisse), comme un vendeur.
+    const mustSend = computed(() => canCash.value && can('sales.create') && !store.settings.managers_cash_directly && !cart.order);
     const canSeeOrders = computed(() => can('orders.cash') || can('orders.send'));
     const byId = computed(() => new Map(store.products.map((p) => [p.id, p])));
 
@@ -477,6 +479,7 @@ export default {
       if (!cart.items.length || sending.value) return;
       const bad = lines.value.find((l) => l.warn);
       if (bad) return toast(`${bad.name} : ${bad.warn}`, 'error');
+      if (cart.discount > 0) return toast(t('La remise n’est pas transmise à la caisse : baissez plutôt le prix des lignes.'), 'error', 5000);
       sending.value = true;
       try {
         const o = await api.post('/orders', {
@@ -721,7 +724,7 @@ export default {
       }
       if (e.key === 'F4') {
         e.preventDefault();
-        if (canCash.value) openPay();
+        if (canCash.value && !mustSend.value) openPay();
         else sendOrder();
         return;
       }
@@ -759,6 +762,7 @@ export default {
       taxTotal,
       canDiscount,
       canCash,
+      mustSend,
       sending,
       sendOrder,
       held,

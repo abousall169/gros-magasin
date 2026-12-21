@@ -204,6 +204,11 @@ export function createSale(user, perms, input, { at } = {}) {
   const settings = getSettings();
   const rm = moneyRound();
   const offline = !!body?.offline;
+  // Le gérant et l'administrateur envoient leurs ventes à la caisse, comme un vendeur : c'est le caissier qui encaisse
+  // (la vente apparaît alors dans le total de la caisse). Un réglage permet de les laisser encaisser eux-mêmes.
+  if (!orderOnly && !body.order_id && !offline && !at && !settings.managers_cash_directly) {
+    bad("Envoyez cette vente à la caisse : c'est le caissier qui l'encaisse.");
+  }
   const clientId = str(body?.client_id, 64);
   const items = Array.isArray(body?.items) ? body.items : [];
   if (!items.length) bad('Le panier est vide.');

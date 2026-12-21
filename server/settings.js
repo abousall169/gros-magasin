@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   receipt_show_balance: true,
   allow_negative_stock: false,
   cashier_can_sell_on_credit: true,
+  managers_cash_directly: false,
   payment_methods: ['Mobile Money', 'Carte bancaire', 'Virement / Chèque'],
   phone_country_code: '',
   demo_data: false,
@@ -53,6 +54,7 @@ const VALIDATORS = {
   receipt_show_balance: bool,
   allow_negative_stock: bool,
   cashier_can_sell_on_credit: bool,
+  managers_cash_directly: bool,
   payment_methods: (v) => {
     if (!Array.isArray(v)) bad('Liste des moyens de paiement invalide.');
     const seen = new Set();

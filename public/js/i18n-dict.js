@@ -64,6 +64,7 @@ export const AR = {
   'Langue': 'اللغة',
   'Se déconnecter': 'تسجيل الخروج',
   'Mon identité': 'هويتي',
+  'La remise n’est pas transmise à la caisse : baissez plutôt le prix des lignes.': 'الخصم لا يُرسَل إلى الصندوق: خفّض سعر الأسطر بدلاً من ذلك.',
   '{n} envoyée(s)': '{n} مرسلة',
   '{n} panier(s) en attente': '{n} سلة قيد الانتظار',
   'Pour modifier une commande envoyée, l’accord d’un gestionnaire ou de l’administrateur est nécessaire.': 'لتعديل طلب مُرسَل، يلزم موافقة المسيّر أو المسؤول.',
