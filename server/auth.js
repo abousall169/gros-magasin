@@ -38,6 +38,31 @@ export function loginTaken(login, exceptId = 0) {
 /** Nom affiché : prénom + nom. */
 export const fullName = (first, last) => [first, last].map((x) => String(x || '').trim()).filter(Boolean).join(' ');
 
+/**
+ * Accord d'un responsable (gestionnaire ou administrateur) donné sur l'appareil d'un autre employé :
+ * le responsable tape son identifiant et son code PIN. Renvoie le compte du responsable.
+ */
+export function verifyApprover(login, pin, device = '') {
+  const id = String(login ?? '').trim();
+  if (!id || !pin) throw new HttpError(403, "L'accord d'un gestionnaire ou de l'administrateur est nécessaire (identifiant et code PIN).");
+  const key = `approval:${id.toLowerCase()}`;
+  const deviceKey = `approval-device:${device}`;
+  checkLoginAllowed(key);
+  checkLoginAllowed(deviceKey);
+  const user = q.get('SELECT * FROM users WHERE login = ? COLLATE NOCASE AND active = 1', id);
+  if (!user) burnTime(String(pin));
+  if (!user || !verifyPin(String(pin), user.pin_hash)) {
+    loginFailed(key);
+    loginFailed(deviceKey, 20);
+    throw new HttpError(401, 'Identifiant ou code PIN du responsable incorrect.');
+  }
+  if (!permsFor(user).has('sales.cancel')) {
+    throw new HttpError(403, "Ce compte ne peut pas donner son accord : il faut un gestionnaire ou l'administrateur.");
+  }
+  loginSucceeded(key);
+  return user;
+}
+
 export function validPin(pin) {
   return typeof pin === 'string' && /^\d{4,8}$/.test(pin);
 }

@@ -122,8 +122,12 @@ pour que l'adresse ne change pas d'un jour à l'autre.
   chaque vente occupe une ligne sur toute la largeur (numéro, vendeur, client, articles, total) et se touche
   n'importe où. Il saisit le paiement et valide : il ne peut ni modifier les articles, les prix ou le client,
   ni vendre lui-même.
-  Le stock ne baisse qu'à l'encaissement. Tant qu'elle n'est pas encaissée, le vendeur peut **reprendre** sa commande
-  (le client ajoute un article) ou l'annuler. La vente garde les deux noms : les rapports « par vendeur » comptent
+  Le stock ne baisse qu'à l'encaissement. Tant qu'elle n'est pas encaissée, le vendeur **voit** ses commandes envoyées
+  mais ne peut ni les modifier ni les supprimer : pour en reprendre une (le client ajoute un article), un **gestionnaire
+  ou l'administrateur** donne son accord en tapant son identifiant et son code PIN sur l'appareil du vendeur (on garde
+  qui a autorisé). Un gestionnaire ou l'administrateur peut aussi l'annuler directement. Côté vendeur, les paniers mis en
+  attente s'affichent dans le bandeau au-dessus des produits et les commandes envoyées dans la bande du panier.
+  La vente garde les deux noms : les rapports « par vendeur » comptent
   le vendeur, la fin de journée compte le caissier.
 - **Journée du caissier** : rien à ouvrir le matin. Dans le menu de gauche, sous le nom du magasin, le
   **Total caisse** = total des ventes encaissées − dépenses, depuis la dernière fin de journée (il se met à jour

@@ -1,7 +1,7 @@
 // Commandes : le vendeur prépare le panier et l'envoie à la caisse ; le caissier l'encaisse (POST /sales avec order_id).
 import { Router } from 'express';
 import { q, tx } from '../db.js';
-import { requirePerm } from '../auth.js';
+import { requirePerm, verifyApprover } from '../auth.js';
 import { BALANCE_SQL, listPriceFor, moneyRound, saleTypeOf } from '../services.js';
 import { bad, notFound, forbidden, str, num, int, round3, sum, fmtQty, nowLocal } from '../util.js';
 import { broadcast } from '../events.js';
@@ -80,16 +80,26 @@ r.post('/orders', requirePerm('orders.send'), (req, res) => {
   res.json(withItems(q.get(`${ORDER_SELECT} WHERE o.id = ?`, id)));
 });
 
-/** Annulation d'une commande pas encore encaissée (le vendeur la reprend, ou le client est parti).
- *  Le caissier ne peut pas l'annuler : seul le vendeur qui l'a envoyée, ou un gérant. */
+/** Annulation d'une commande pas encore encaissée (reprise pour la modifier, ou client parti).
+ *  Un gestionnaire ou l'administrateur le fait directement. Un vendeur ne peut le faire que pour SES commandes et
+ *  avec l'accord d'un gestionnaire ou de l'administrateur : body = { approval: { login, pin } }. Le caissier ne peut pas. */
 r.post('/orders/:id/cancel', requirePerm('orders.send', 'sales.cancel'), (req, res) => {
   const id = int(req.params.id);
+  const direct = req.perms.has('sales.cancel');
+  // Vérifié avant la transaction (le calcul du code PIN est lent)
+  const approver = direct ? null : verifyApprover(req.body?.approval?.login, req.body?.approval?.pin, req.ip);
   tx(() => {
     const o = q.get('SELECT * FROM orders WHERE id = ?', id);
     if (!o) notFound('Commande introuvable.');
-    if (!req.perms.has('sales.cancel') && o.seller_id !== req.user.id) forbidden();
+    if (!direct && o.seller_id !== req.user.id) forbidden();
     if (o.status !== 'pending') bad('Cette commande a déjà été encaissée ou annulée.');
-    q.run("UPDATE orders SET status = 'cancelled', closed_at = ?, closed_by = ? WHERE id = ?", nowLocal(), req.user.id, id);
+    q.run(
+      "UPDATE orders SET status = 'cancelled', closed_at = ?, closed_by = ?, approved_by = ? WHERE id = ?",
+      nowLocal(),
+      req.user.id,
+      approver?.id ?? null,
+      id,
+    );
   });
   broadcast('orders');
   res.json({ ok: true });

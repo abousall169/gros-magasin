@@ -408,6 +408,12 @@ const MIGRATIONS = [
   -- L'anglais n'existe plus : ces comptes passent en français.
   UPDATE users SET lang = 'fr' WHERE lang NOT IN ('fr', 'ar');
   `,
+
+  // v7 : un vendeur ne reprend ou n'annule une commande envoyée à la caisse qu'avec l'accord d'un gestionnaire
+  // ou de l'administrateur ; on garde qui a donné cet accord.
+  `
+  ALTER TABLE orders ADD COLUMN approved_by INTEGER REFERENCES users(id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -53,7 +53,8 @@ const CartView = {
       <div class="cart-band">
         <div class="band-top">
           <h2 class="grow">{{ t(c.modeName) }}<span class="band-count num" v-if="c.lines.length"> · {{ c.lines.length }} {{ c.lines.length > 1 ? t('articles') : t('article') }}</span></h2>
-          <button v-if="c.held.length" type="button" class="band-btn" @click="c.showHeld = true"><Icon name="clock" size="sm" />{{ t('{n} en attente', { n: c.held.length }) }}</button>
+          <button v-if="c.canCash && c.held.length" type="button" class="band-btn" @click="c.showHeld = true"><Icon name="clock" size="sm" />{{ t('{n} en attente', { n: c.held.length }) }}</button>
+          <button v-if="!c.canCash && c.orders.length" type="button" class="band-btn" @click="c.showOrders = true"><Icon name="receipt" size="sm" />{{ t('{n} envoyée(s)', { n: c.orders.length }) }}</button>
           <button v-if="closable" type="button" class="icon-btn" @click="$emit('close')" :aria-label="t('Fermer le panier')"><Icon name="x" /></button>
         </div>
         <div v-if="c.cart.order" class="order-tag"><Icon name="receipt" size="sm" />{{ t('Commande n° {n} · vendeur {s}', { n: c.cart.order.id, s: c.cart.order.seller_name }) }}</div>
@@ -499,15 +500,29 @@ export default {
       showOrders.value = false;
       nextTick(() => openPay());
     };
-    const takeBack = async (o) => {
+    // Un vendeur ne modifie une commande envoyée qu'avec l'accord d'un gestionnaire ou de l'administrateur,
+    // qui tape son identifiant et son code PIN sur l'appareil du vendeur.
+    const approval = ref(null); // { order, login, pin, busy, error }
+    const askApproval = (o) => {
+      approval.value = { order: o, login: '', pin: '', busy: false, error: '' };
+    };
+    const submitApproval = async () => {
+      const a = approval.value;
+      if (!a || a.busy) return;
+      if (!a.login.trim() || !a.pin) return (a.error = t('Le gestionnaire ou l’administrateur doit saisir son identifiant et son code PIN.'));
+      a.busy = true;
+      a.error = '';
       try {
-        await api.post(`/orders/${o.id}/cancel`);
-        cartFromOrder(o);
+        await api.post(`/orders/${a.order.id}/cancel`, { approval: { login: a.login.trim(), pin: a.pin } });
+        cartFromOrder(a.order);
+        approval.value = null;
         showOrders.value = false;
         loadOrders();
         toast(t('Commande reprise : modifiez-la puis renvoyez-la.'));
       } catch (e) {
-        toastError(e);
+        a.error = e.status === 0 ? t('Connexion impossible : l’ordinateur du magasin est injoignable.') : e.message;
+        a.pin = '';
+        a.busy = false;
       }
     };
     const cancelOrder = async (o) => {
@@ -748,6 +763,8 @@ export default {
       sendOrder,
       held,
       showHeld,
+      orders,
+      showOrders,
       picking,
       editingPrice,
       canEditPrice,
@@ -798,7 +815,9 @@ export default {
       showOrders,
       canCash,
       cashOrder,
-      takeBack,
+      approval,
+      askApproval,
+      submitApproval,
       cancelOrder,
       closeSent,
       timeFr,
@@ -862,9 +881,14 @@ export default {
               <button type="button" class="wholesale" :class="{ on: mode === 'wholesale' }" @click="setMode('wholesale')">{{ t('Gros') }}</button>
             </div>
           </div>
-          <button v-if="orders.length" type="button" class="orders-bar" @click="showOrders = true">
+          <button v-if="canCash && orders.length" type="button" class="orders-bar" @click="showOrders = true">
             <Icon name="receipt" />
-            <span class="grow">{{ canCash ? t('{n} commande(s) de vendeurs à encaisser', { n: orders.length }) : t('{n} commande(s) envoyée(s), en attente à la caisse', { n: orders.length }) }}</span>
+            <span class="grow">{{ t('{n} commande(s) de vendeurs à encaisser', { n: orders.length }) }}</span>
+            <strong>{{ t('Voir') }}</strong>
+          </button>
+          <button v-if="!canCash && held.length" type="button" class="orders-bar" @click="showHeld = true">
+            <Icon name="clock" />
+            <span class="grow">{{ t('{n} panier(s) en attente', { n: held.length }) }}</span>
             <strong>{{ t('Voir') }}</strong>
           </button>
           <div class="chips" v-if="categories.length">
@@ -988,18 +1012,33 @@ export default {
 
     <!-- Commandes en attente : à encaisser (caisse) ou envoyées (vendeur) -->
     <Sheet v-if="showOrders" :title="canCash ? t('Commandes à encaisser') : t('Mes commandes envoyées')" @close="showOrders = false">
+      <p v-if="!canCash && orders.length" class="small muted" style="margin-bottom:8px">{{ t('Pour modifier une commande envoyée, l’accord d’un gestionnaire ou de l’administrateur est nécessaire.') }}</p>
       <div v-if="orders.length" class="list">
         <div v-for="o in orders" :key="o.id" class="list-row">
           <div class="main-col">
             <div class="title">{{ t('Commande n° {n}', { n: o.id }) }} · {{ money(o.total) }}</div>
             <div class="sub">{{ o.customer_name || t('Client comptoir') }} · {{ t('{n} article(s)', { n: o.items.length }) }}<template v-if="canCash"> · {{ t('vendeur {s}', { s: o.seller_name }) }}</template> · {{ timeFr(o.created_at) }}</div>
           </div>
-          <button type="button" class="icon-btn sm" @click="cancelOrder(o)" :aria-label="t('Annuler la commande')" :title="t('Annuler la commande')"><Icon name="trash" size="sm" /></button>
+          <button v-if="canCash" type="button" class="icon-btn sm" @click="cancelOrder(o)" :aria-label="t('Annuler la commande')" :title="t('Annuler la commande')"><Icon name="trash" size="sm" /></button>
           <button v-if="canCash" type="button" class="btn sm primary" @click="cashOrder(o)">{{ t('Encaisser') }}</button>
-          <button v-else type="button" class="btn sm" @click="takeBack(o)">{{ t('Reprendre') }}</button>
+          <button v-else type="button" class="btn sm" @click="askApproval(o)"><Icon name="lock" size="sm" />{{ t('Modifier (accord requis)') }}</button>
         </div>
       </div>
       <p v-else class="small muted">{{ t('Aucune commande en attente.') }}</p>
+    </Sheet>
+
+    <!-- Accord d'un gestionnaire ou de l'administrateur pour modifier une commande envoyée -->
+    <Sheet v-if="approval" :title="t('Accord du responsable')" size="narrow" @close="approval = null">
+      <form id="approval-form" class="stack" @submit.prevent="submitApproval">
+        <p class="small muted">{{ t('Pour modifier la commande n° {n}, un gestionnaire ou l’administrateur doit saisir son identifiant et son code PIN.', { n: approval.order.id }) }}</p>
+        <div class="field"><label for="ap-login">{{ t('Identifiant') }}</label><input id="ap-login" class="input" v-model="approval.login" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus /></div>
+        <div class="field"><label for="ap-pin">{{ t('Code PIN') }}</label><input id="ap-pin" class="input" type="password" inputmode="numeric" maxlength="8" v-model="approval.pin" autocomplete="off" /></div>
+        <div v-if="approval.error" class="alert danger" role="alert"><Icon name="alert" /><span>{{ approval.error }}</span></div>
+      </form>
+      <template #foot>
+        <button type="button" class="btn" @click="approval = null">{{ t('Annuler') }}</button>
+        <button type="submit" form="approval-form" class="btn primary" :class="{ loading: approval.busy }" :disabled="approval.busy">{{ t('Autoriser et modifier') }}</button>
+      </template>
     </Sheet>
 
     <!-- Commande envoyée à la caisse (vendeur) -->
