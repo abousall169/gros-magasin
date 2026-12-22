@@ -79,6 +79,24 @@ Il fonctionne **en local** : un ordinateur du magasin sert de serveur, et les em
 > local uniquement** : Windows demande l'autorisation administrateur, répondez **Oui** (une seule fois). Il désactive
 > aussi les règles « bloquer Node.js » créées si quelqu'un a refusé la fenêtre du pare-feu. Ensuite, plus rien à faire.
 
+### Icône « Caisse » sur le bureau (sans fenêtre noire)
+
+Double-cliquez une fois sur **`creer-icone-bureau.bat`** : il crée une icône **« Caisse »** sur le bureau et dans le menu Démarrer
+(et, si vous répondez O, démarre aussi la caisse à l'ouverture de session de Windows, sans ouvrir la fenêtre). Ensuite :
+- **double-clic sur l'icône** : la caisse démarre **sans fenêtre noire** et s'ouvre dans **sa propre fenêtre**, comme une application
+  (Edge ou Chrome en mode application, sans barre d'adresse) ;
+- une **icône « Caisse » près de l'horloge** indique que la caisse tourne. Clic : rouvrir la caisse. Clic droit : « Connecter un
+  téléphone… » ou **« Arrêter la caisse »** (avec confirmation) ;
+- **fermer la fenêtre de la caisse** demande s'il faut aussi arrêter le serveur. « Non » le laisse tourner pour les téléphones
+  (une fermeture par erreur ne coupe donc pas les ventes sur les téléphones) ;
+- si le serveur s'arrête tout seul, l'icône le relance (5 fois maximum en 10 minutes), et le serveur s'arrête proprement
+  (base de données fermée) quand on quitte l'icône ou qu'on éteint l'ordinateur.
+
+Au premier lancement, l'icône vérifie Node.js, installe les composants et ouvre le pare-feu comme `demarrer.bat`
+(qui reste disponible pour voir les messages en cas de problème). Journaux : `data\logs\` (`icone.log`, `serveur.*.log`).
+Si le démarrage automatique ci-dessous est installé, l'icône sert seulement à ouvrir la fenêtre de la caisse.
+Pour retirer les icônes : `powershell -File scripts\creer-icone-bureau.ps1 -Retirer`.
+
 ### Démarrage automatique avec Windows (recommandé pour l'ordinateur du magasin)
 
 Double-cliquez sur **`installer-demarrage-auto.bat`** (acceptez la demande d'administrateur). Il :

@@ -177,3 +177,11 @@ function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+// Lancé par l'icône « Caisse » du bureau (scripts/caisse-tray.ps1) : quand on quitte l'icône, elle ferme le tuyau
+// d'entrée du serveur, qui s'arrête alors proprement (base de données fermée). Pareil si l'icône est tuée.
+if (process.env.GM_STOP_ON_STDIN_END === '1') {
+  process.stdin.on('end', shutdown);
+  process.stdin.on('error', shutdown);
+  process.stdin.resume();
+}
