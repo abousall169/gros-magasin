@@ -96,10 +96,17 @@ peut ne pas être vue : installez alors avec `powershell -File scripts\install-a
 
 ## Connecter les téléphones et tablettes
 
-### Le plus simple : le « Wi-Fi de la caisse » (Windows, recommandé)
+Guide pas à pas à donner aux employés (certificat Android / iPhone selon la marque, icône sur l'écran d'accueil,
+problèmes fréquents) : **[INSTALLATION-TELEPHONE.md](INSTALLATION-TELEPHONE.md)**.
 
-Beaucoup de box empêchent les appareils d'un même Wi-Fi de se voir (Wi-Fi invité, « isolation » des appareils,
-réseaux 2,4 / 5 GHz séparés) : le téléphone affiche alors « site inaccessible » alors qu'il est sur le bon Wi-Fi.
+**Conseil d'installation : branchez l'ordinateur serveur à la box par un câble Ethernet.** Beaucoup de box empêchent
+les appareils Wi-Fi de se voir entre eux (Wi-Fi invité, « isolation » des appareils, souvent impossible à désactiver avec
+le compte fourni par l'opérateur) : le téléphone affiche alors « site inaccessible » alors qu'il est sur le bon Wi-Fi.
+Ce blocage ne concerne en général que les appareils **Wi-Fi entre eux** : avec l'ordinateur en câble, les téléphones
+sur le Wi-Fi de la box l'atteignent. En cas de doute, `diagnostic-reseau.bat` indique la cause.
+
+### Si le câble est impossible : le « Wi-Fi de la caisse » (Windows)
+
 Pour ne plus dépendre de la box, l'ordinateur serveur peut **créer son propre Wi-Fi** :
 
 1. **Paramètres › Connecter un appareil › Wi-Fi de la caisse** : cochez « Créer et garder allumé le Wi-Fi de la caisse ».
@@ -113,9 +120,9 @@ n'est connecté, ou après un redémarrage). Conditions : Windows 10 ou 11 avec 
 (câble ou Wi-Fi), car Windows partage cette connexion Internet avec les appareils. Limite de Windows : **8 appareils** à la fois.
 Un appareil déjà installé par la box n'a rien à refaire (même certificat) : seule l'adresse change.
 
-### Par le Wi-Fi de la box
+### Par le Wi-Fi de la box (ordinateur serveur en câble, conseillé)
 
-1. Le téléphone doit être connecté au **même Wi-Fi** que l'ordinateur serveur.
+1. Le téléphone doit être connecté au **même réseau** que l'ordinateur serveur (le Wi-Fi de la box où l'ordinateur est branché).
 2. Dans le logiciel : **Paramètres › Connecter un appareil**. Scannez le **QR code** avec l'appareil photo :
    il ouvre la page **d'installation** (`http://<ip-du-pc>:3000/install`), qui explique comment installer
    le certificat du magasin (Android, iPhone), **une seule fois par appareil**.
