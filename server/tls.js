@@ -105,7 +105,9 @@ export function ensureTls() {
     .filter(Boolean);
   const isIp = (s) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s);
   const names = [...new Set(['localhost', host, `${host}.local`, ...extra.filter((s) => !isIp(s))])];
-  const ips = [...new Set(['127.0.0.1', ...lanIPv4(), ...extra.filter(isIp)])];
+  // Sous Windows, l'adresse du « Wi-Fi de la caisse » (point d'accès) est toujours couverte, même s'il est éteint
+  const hotspot = process.platform === 'win32' ? ['192.168.137.1'] : [];
+  const ips = [...new Set(['127.0.0.1', ...lanIPv4(), ...hotspot, ...extra.filter(isIp)])];
   const want = JSON.stringify({ names: [...names].sort(), ips: [...ips].sort() });
 
   let meta = null;

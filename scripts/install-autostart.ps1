@@ -45,8 +45,7 @@ $https = if ($HttpsPort) { $HttpsPort } else { 3443 }
 $ruleName = if ($TaskName -eq 'CaisseGrosDetail') { 'Caisse Gros et Detail (reseau local)' } else { "Caisse Gros et Detail ($TaskName)" }
 if ($isAdmin) {
   Step "Pare-feu : ports $http et $https ouverts pour le réseau local"
-  Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-  New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $http, $https -Profile Any -RemoteAddress LocalSubnet | Out-Null
+  & "$PSScriptRoot\pare-feu.ps1" -Port $http -HttpsPort $https -RuleName $ruleName
 } else {
   Write-Warning "Pas administrateur : règle de pare-feu non créée. Si les téléphones n'arrivent pas à se connecter, relancez avec installer-demarrage-auto.bat."
 }

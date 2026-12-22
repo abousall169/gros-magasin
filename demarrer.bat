@@ -37,6 +37,11 @@ if not exist node_modules (
   )
 )
 
+rem --- Pare-feu : ouvre les ports pour le réseau local (Windows demande l'autorisation une seule fois)
+set "GM_HTTPS=%HTTPS_PORT%"
+if "%GM_HTTPS%"=="" set GM_HTTPS=3443
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\pare-feu.ps1" -IfMissing -Port %PORT% -HttpsPort %GM_HTTPS%
+
 rem --- Le certificat HTTPS couvre aussi le point d'accès mobile de Windows, même activé après la caisse.
 set "TLS_NAMES=192.168.137.1,%TLS_NAMES%"
 start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:%PORT%"

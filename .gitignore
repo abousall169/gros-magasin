@@ -9,3 +9,5 @@ public/vendor/ort/
 
 # Liste des employés (peut contenir des codes PIN notés à la main)
 utilisateurs.txt
+# Notes sur le réseau du magasin (nom du Wi-Fi, adresses)
+EXPLICATIONS-WIFI.md

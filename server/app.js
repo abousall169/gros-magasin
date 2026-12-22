@@ -8,6 +8,7 @@ import { db, DB_FILE } from './db.js';
 import { loadUser, requireAuth } from './auth.js';
 import { sseHandler } from './events.js';
 import { startAutoBackup } from './backup.js';
+import { startHotspotWatch, HOTSPOT_IP } from './hotspot.js';
 import { getSettings } from './settings.js';
 import { ensureTls, tlsState } from './tls.js';
 import installRoutes from './install.js';
@@ -121,6 +122,7 @@ if (HTTPS_ON) {
 
 server.listen(PORT, async () => {
   startAutoBackup();
+  startHotspotWatch();
   if (secure) {
     await new Promise((resolve) => {
       secure.listen(HTTPS_PORT, () => {
@@ -155,6 +157,10 @@ server.listen(PORT, async () => {
   } else {
     console.log('   Aucun réseau détecté : connectez cet ordinateur au Wi-Fi du magasin');
     console.log('   pour que les téléphones et tablettes puissent s’y connecter.');
+  }
+  if (getSettings().wifi_hotspot) {
+    const hs = tlsState.enabled ? `https://${HOTSPOT_IP}:${HTTPS_PORT}` : `http://${HOTSPOT_IP}:${PORT}`;
+    console.log(`   Wi-Fi de la caisse activé : connectez les appareils à ce Wi-Fi puis ouvrez ${hs}`);
   }
   console.log(`   Données : ${DB_FILE}`);
   console.log('   Laissez cette fenêtre ouverte pendant la journée. Pour arrêter : Ctrl + C');

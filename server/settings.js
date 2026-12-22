@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   auto_print: false,
   printer_cut: true,
   cash_drawer: false,
+  // L'ordinateur serveur crée son propre Wi-Fi et le garde allumé (voir hotspot.js)
+  wifi_hotspot: false,
 };
 
 /** Remboursement d'un retour en déduction de la dette du client. */
@@ -80,6 +82,7 @@ const VALIDATORS = {
   auto_print: bool,
   printer_cut: bool,
   cash_drawer: bool,
+  wifi_hotspot: bool,
 };
 
 let cached = null;

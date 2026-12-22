@@ -75,8 +75,9 @@ Il fonctionne **en local** : un ordinateur du magasin sert de serveur, et les em
 4. **Première ouverture** : indiquez le nom du magasin, votre nom et un code PIN (4 à 8 chiffres).
    Cochez « données de démonstration » pour essayer avec des produits et des clients fictifs.
 
-> **Windows** : au premier démarrage, Windows demande d'autoriser « Node.js » sur le réseau.
-> Cochez **Réseaux privés** et validez, sinon les téléphones ne pourront pas se connecter.
+> **Windows** : au premier démarrage, `demarrer.bat` ouvre les ports 3000 et 3443 dans le pare-feu, **pour le réseau
+> local uniquement** : Windows demande l'autorisation administrateur, répondez **Oui** (une seule fois). Il désactive
+> aussi les règles « bloquer Node.js » créées si quelqu'un a refusé la fenêtre du pare-feu. Ensuite, plus rien à faire.
 
 ### Démarrage automatique avec Windows (recommandé pour l'ordinateur du magasin)
 
@@ -95,13 +96,32 @@ peut ne pas être vue : installez alors avec `powershell -File scripts\install-a
 
 ## Connecter les téléphones et tablettes
 
+### Le plus simple : le « Wi-Fi de la caisse » (Windows, recommandé)
+
+Beaucoup de box empêchent les appareils d'un même Wi-Fi de se voir (Wi-Fi invité, « isolation » des appareils,
+réseaux 2,4 / 5 GHz séparés) : le téléphone affiche alors « site inaccessible » alors qu'il est sur le bon Wi-Fi.
+Pour ne plus dépendre de la box, l'ordinateur serveur peut **créer son propre Wi-Fi** :
+
+1. **Paramètres › Connecter un appareil › Wi-Fi de la caisse** : cochez « Créer et garder allumé le Wi-Fi de la caisse ».
+   Vous pouvez changer le nom du Wi-Fi et son mot de passe (8 caractères minimum).
+2. Sur chaque téléphone : scannez le **premier QR code** (il connecte au Wi-Fi), puis le **second** (il ouvre la caisse).
+3. L'adresse de la caisse **ne change jamais** : `https://192.168.137.1:3443`
+   (1re fois sur un appareil : `http://192.168.137.1:3000/install`).
+
+Le logiciel allume ce Wi-Fi au démarrage et **le rallume dans la minute** s'il s'éteint (Windows l'éteint quand personne
+n'est connecté, ou après un redémarrage). Conditions : Windows 10 ou 11 avec une carte Wi-Fi, et l'ordinateur relié à la box
+(câble ou Wi-Fi), car Windows partage cette connexion Internet avec les appareils. Limite de Windows : **8 appareils** à la fois.
+Un appareil déjà installé par la box n'a rien à refaire (même certificat) : seule l'adresse change.
+
+### Par le Wi-Fi de la box
+
 1. Le téléphone doit être connecté au **même Wi-Fi** que l'ordinateur serveur.
 2. Dans le logiciel : **Paramètres › Connecter un appareil**. Scannez le **QR code** avec l'appareil photo :
    il ouvre la page **d'installation** (`http://<ip-du-pc>:3000/install`), qui explique comment installer
    le certificat du magasin (Android, iPhone), **une seule fois par appareil**.
 3. Ouvrez ensuite l'adresse **sécurisée** `https://<ip-du-pc>:3443` et choisissez **« Ajouter à l'écran d'accueil »**
    dans le menu du navigateur : la caisse s'ouvre comme une application.
-4. Chaque employé se connecte avec **son nom et son code PIN**.
+4. Chaque employé se connecte avec **son identifiant et son code PIN**.
 
 La connexion sécurisée (HTTPS) est nécessaire pour **la caméra** (scan, photos) et **la vente hors ligne** :
 le serveur crée sa propre autorité de certification dans `data/certs/` (**ne partagez jamais `ca-key.pem`**).
@@ -215,7 +235,8 @@ est mis à jour ; une case vide garde la valeur actuelle.
 
 | Problème | Solution |
 |---|---|
-| Le téléphone n'arrive pas à ouvrir l'adresse | Même Wi-Fi ? Pare-feu Windows autorisé (Réseaux privés) ? L'adresse IP de l'ordinateur a peut-être changé : regardez la fenêtre noire ou Paramètres › Connecter un appareil. |
+| Le téléphone n'arrive pas à ouvrir l'adresse | Double-cliquez sur **`diagnostic-reseau.bat`** sur l'ordinateur serveur, pendant qu'un téléphone est connecté au même Wi-Fi : il vérifie la caisse et le pare-feu, liste les appareils que l'ordinateur voit, et donne la solution. « Aucun autre appareil visible » = la box isole les appareils Wi-Fi entre eux : branchez l'ordinateur en câble à la box, désactivez l'isolation dans la box, ou activez le **Wi-Fi de la caisse** (Paramètres › Connecter un appareil) et connectez le téléphone à ce Wi-Fi : c'est la solution quand la box isole les appareils. Par la box : même Wi-Fi ? L'adresse IP de l'ordinateur a peut-être changé : regardez la fenêtre noire ou Paramètres › Connecter un appareil. Pare-feu : relancez `demarrer.bat` et acceptez la demande d'administrateur. |
+| Le Wi-Fi de la caisse ne s'allume pas | Le message rouge dans Paramètres › Connecter un appareil indique la cause : Wi-Fi de l'ordinateur éteint (mode Avion), ordinateur relié à aucune box, ou carte Wi-Fi qui ne sait pas créer de Wi-Fi (une clé Wi-Fi USB récente règle ce cas). |
 | « Le port 3000 est déjà utilisé » | Le logiciel est déjà ouvert dans une autre fenêtre. Ou lancez-le sur un autre port : `PORT=3001 npm start` (Mac) / `set PORT=3001` puis `demarrer.bat` (Windows). |
 | « Serveur injoignable » en rouge | L'ordinateur serveur est éteint, en veille ou la fenêtre noire a été fermée. Désactivez la mise en veille de l'ordinateur serveur. |
 | Code PIN oublié | Un administrateur peut le changer dans Paramètres › Employés. Administrateur : `reinitialiser-pin-admin.bat` sur l'ordinateur serveur. |

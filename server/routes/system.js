@@ -10,6 +10,16 @@ import { q, tx } from '../db.js';
 import { getSettings, updateSettings } from '../settings.js';
 import { tlsState } from '../tls.js';
 import { listPrinters, escposFromBitmap, validateBitmap, sendToPrinter, DRAWER_PULSE } from '../print/print.js';
+import {
+  HOTSPOT_IP,
+  hotspotSupported,
+  hotspotStatus,
+  hotspotStart,
+  hotspotStop,
+  hotspotConfigure,
+  hotspotWatch,
+  wifiQrText,
+} from '../hotspot.js';
 
 const r = Router();
 
@@ -23,8 +33,9 @@ export function lanAddresses() {
       out.push({ iface: name, address: a.address });
     }
   }
-  // Les réseaux privés classiques (box Wi-Fi) en premier
-  const score = (ip) => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : ip.startsWith('172.') ? 2 : 3);
+  // Le Wi-Fi de la caisse (adresse fixe) d'abord, puis les réseaux privés classiques (box Wi-Fi)
+  const score = (ip) =>
+    ip === HOTSPOT_IP ? -1 : ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : ip.startsWith('172.') ? 2 : 3;
   return out.sort((a, b) => score(a.address) - score(b.address));
 }
 
@@ -35,7 +46,7 @@ r.get('/system/network', requireAuth, async (req, res) => {
   const urls = await Promise.all(
     lanAddresses().map(async (a) => {
       const url = `http://${a.address}:${port}`;
-      const out = { ...a, url, qr: await qrSvg(url) };
+      const out = { ...a, url, qr: await qrSvg(url), hotspot: a.address === HOTSPOT_IP };
       if (tlsState.enabled) {
         out.secureUrl = `https://${a.address}:${tlsState.httpsPort}`;
         out.installUrl = `http://${a.address}:${port}/install`;
@@ -52,6 +63,66 @@ r.get('/system/network', requireAuth, async (req, res) => {
     connected: connectedCount(),
     secure: req.secure,
   });
+});
+
+// ---- Wi-Fi de la caisse (point d'accès de Windows) --------------------------------
+async function hotspotInfo(known) {
+  const st = known || (await hotspotStatus());
+  const port = tlsState.httpPort;
+  const out = {
+    supported: hotspotSupported,
+    enabled: !!getSettings().wifi_hotspot,
+    ok: st.ok,
+    on: st.on,
+    state: st.state || null,
+    clients: st.clients ?? 0,
+    max: st.max ?? 0,
+    ssid: st.ssid || '',
+    passphrase: st.passphrase || '',
+    message: st.message || '',
+    watchError: hotspotWatch.lastError,
+    ip: HOTSPOT_IP,
+    url: tlsState.enabled ? `https://${HOTSPOT_IP}:${tlsState.httpsPort}` : `http://${HOTSPOT_IP}:${port}`,
+    installUrl: tlsState.enabled ? `http://${HOTSPOT_IP}:${port}/install` : null,
+  };
+  if (out.ssid && out.passphrase) out.wifiQr = await qrSvg(wifiQrText(out.ssid, out.passphrase));
+  out.appQr = await qrSvg(out.installUrl || out.url);
+  return out;
+}
+
+r.get('/system/hotspot', requirePerm('settings.manage'), async (req, res, next) => {
+  try {
+    res.json(await hotspotInfo());
+  } catch (e) {
+    next(e);
+  }
+});
+
+r.put('/system/hotspot', requirePerm('settings.manage'), async (req, res, next) => {
+  try {
+    if (!hotspotSupported) bad('Le Wi-Fi de la caisse ne fonctionne que sur un ordinateur Windows.');
+    const b = req.body || {};
+    let last = null;
+    if (b.ssid !== undefined || b.passphrase !== undefined) {
+      const ssid = String(b.ssid ?? '').trim();
+      const pass = String(b.passphrase ?? '');
+      if (!ssid || Buffer.byteLength(ssid) > 32) bad('Nom du Wi-Fi : 1 à 32 caractères.');
+      if (!/^[\x20-\x7e]{8,63}$/.test(pass)) bad('Mot de passe du Wi-Fi : 8 à 63 caractères, sans accents.');
+      last = await hotspotConfigure(ssid, pass);
+      if (!last.ok) throw new HttpError(400, last.message);
+    }
+    if (b.enabled !== undefined) {
+      const on = !!b.enabled;
+      last = on ? await hotspotStart() : await hotspotStop();
+      if (!last.ok) throw new HttpError(400, last.message);
+      updateSettings({ wifi_hotspot: on });
+      if (on) hotspotWatch.lastError = '';
+      broadcast('settings');
+    }
+    res.json(await hotspotInfo(last || undefined));
+  } catch (e) {
+    next(e);
+  }
 });
 
 // ---- Imprimante de tickets (ESC/POS) ----------------------------------------------

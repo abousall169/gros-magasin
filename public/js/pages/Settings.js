@@ -268,26 +268,145 @@ const PrinterSettings = {
     </div>`,
 };
 
-const Devices = {
+// « Wi-Fi de la caisse » : l'ordinateur serveur crée son propre Wi-Fi (point d'accès de Windows).
+const Hotspot = {
   components: { Icon, Skeleton },
+  emits: ['changed'],
+  setup(props, { emit }) {
+    const hs = ref(null);
+    const busy = ref('');
+    const editing = ref(false);
+    const form = ref({ ssid: '', passphrase: '' });
+    const showPass = ref(false);
+    const load = async () => {
+      try {
+        hs.value = await api.get('/system/hotspot');
+      } catch (e) {
+        toastError(e);
+      }
+    };
+    onMounted(load);
+    const toggle = async (on) => {
+      if (!on) {
+        const ok = await ask({
+          title: 'Éteindre le Wi-Fi de la caisse ?',
+          message: "Les appareils connectés à ce Wi-Fi perdront la caisse. Ils devront passer par le Wi-Fi de la box.",
+          confirm: 'Éteindre',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      busy.value = 'toggle';
+      try {
+        hs.value = await api.put('/system/hotspot', { enabled: on });
+        toast(on ? 'Wi-Fi de la caisse allumé' : 'Wi-Fi de la caisse éteint');
+        emit('changed');
+      } catch (e) {
+        toastError(e);
+        await load();
+      } finally {
+        busy.value = '';
+      }
+    };
+    const startEdit = () => {
+      form.value = { ssid: hs.value.ssid, passphrase: hs.value.passphrase };
+      editing.value = true;
+    };
+    const save = async () => {
+      const ok = await ask({
+        title: 'Changer le nom ou le mot de passe ?',
+        message: 'Les appareils déjà connectés seront déconnectés : il faudra les reconnecter avec le nouveau mot de passe (ou rescanner le QR code).',
+        confirm: 'Changer',
+      });
+      if (!ok) return;
+      busy.value = 'save';
+      try {
+        hs.value = await api.put('/system/hotspot', form.value);
+        editing.value = false;
+        toast('Wi-Fi de la caisse modifié');
+      } catch (e) {
+        toastError(e);
+      } finally {
+        busy.value = '';
+      }
+    };
+    return { hs, busy, editing, form, showPass, toggle, startEdit, save, load };
+  },
+  template: `
+    <section class="panel">
+      <div class="panel-head"><h2>Wi-Fi de la caisse</h2><span class="badge paid">Recommandé</span></div>
+      <Skeleton v-if="!hs" :rows="2" />
+      <div v-else class="stack">
+        <p class="small muted" style="margin:0">Cet ordinateur crée <b>son propre Wi-Fi</b>. Les téléphones et tablettes s'y connectent directement :
+          ça marche même quand la box du magasin bloque les appareils entre eux, et l'adresse de la caisse ne change jamais
+          (<b dir="ltr">{{ hs.url }}</b>). Le logiciel l'allume au démarrage et le rallume s'il s'éteint.</p>
+        <div v-if="!hs.supported" class="alert"><Icon name="wifi" /><span>Disponible uniquement quand le serveur tourne sur un ordinateur Windows.</span></div>
+        <template v-else>
+          <label class="check"><input type="checkbox" :checked="hs.enabled" :disabled="!!busy" @change="toggle($event.target.checked)" />
+            <span>Créer et garder allumé le Wi-Fi de la caisse<small>Limite de Windows : 8 appareils connectés en même temps. L'ordinateur doit rester relié à la box (câble ou Wi-Fi) : il partage sa connexion Internet avec les appareils.</small></span></label>
+          <div v-if="busy === 'toggle'" class="xsmall faint">Windows allume ou éteint le Wi-Fi… (quelques secondes)</div>
+          <div v-if="hs.message || hs.watchError" class="alert danger"><Icon name="wifi" /><span>{{ hs.message || hs.watchError }}</span></div>
+          <div v-if="hs.ok && hs.enabled !== hs.on && !busy" class="xsmall faint">
+            {{ hs.on ? 'Le Wi-Fi est allumé (par Windows) mais le logiciel ne le surveille pas.' : 'Le Wi-Fi est éteint : le logiciel le rallume dans la minute.' }}
+          </div>
+          <template v-if="hs.ok && hs.ssid">
+            <div class="qr-card">
+              <div class="qr" v-if="hs.wifiQr" v-html="hs.wifiQr"></div>
+              <div class="stack">
+                <div class="xsmall faint">1. Se connecter au Wi-Fi (scannez avec l'appareil photo)</div>
+                <div class="kv">
+                  <div><span>Nom du Wi-Fi</span><span dir="ltr">{{ hs.ssid }}</span></div>
+                  <div><span>Mot de passe</span><span dir="ltr">{{ showPass ? hs.passphrase : '••••••••' }} <button type="button" class="btn ghost sm" @click="showPass = !showPass">{{ showPass ? 'Masquer' : 'Afficher' }}</button></span></div>
+                  <div><span>État</span><span>{{ hs.on ? 'Allumé' : 'Éteint' }}<template v-if="hs.on"> · {{ hs.clients }} appareil(s) connecté(s) sur {{ hs.max }}</template></span></div>
+                </div>
+                <div><button v-if="!editing" type="button" class="btn sm" @click="startEdit"><Icon name="edit" />Changer le nom ou le mot de passe</button></div>
+              </div>
+            </div>
+            <form v-if="editing" class="stack" @submit.prevent="save">
+              <div class="field"><label for="hs-ssid">Nom du Wi-Fi</label><input id="hs-ssid" class="input" v-model.trim="form.ssid" required maxlength="32" dir="ltr" placeholder="Caisse Magasin" /><span class="hint">Le nom que les employés voient dans la liste des Wi-Fi.</span></div>
+              <div class="field"><label for="hs-pass">Mot de passe</label><input id="hs-pass" class="input" v-model="form.passphrase" required minlength="8" maxlength="63" dir="ltr" autocomplete="off" /><span class="hint">8 caractères minimum, sans accents. Ne le donnez qu'aux employés.</span></div>
+              <div class="row"><button type="submit" class="btn primary" :class="{ loading: busy === 'save' }" :disabled="!!busy">Enregistrer</button><button type="button" class="btn ghost" @click="editing = false">Annuler</button></div>
+            </form>
+            <div class="qr-card">
+              <div class="qr" v-html="hs.appQr"></div>
+              <div class="stack">
+                <div class="xsmall faint">2. Une fois connecté à ce Wi-Fi, ouvrir la caisse</div>
+                <div class="url-big" dir="ltr">{{ hs.installUrl || hs.url }}</div>
+                <div v-if="hs.installUrl" class="xsmall faint">Première fois sur l'appareil : installation du certificat, puis <span dir="ltr">{{ hs.url }}</span>. Un appareil déjà installé via la box n'a rien à refaire : seule l'adresse change.</div>
+              </div>
+            </div>
+          </template>
+        </template>
+      </div>
+    </section>`,
+};
+
+const Devices = {
+  components: { Icon, Skeleton, Hotspot },
   setup() {
     const net = ref(null);
-    onMounted(async () => {
+    const load = async () => {
       try {
         net.value = await api.get('/system/network');
       } catch (e) {
         toastError(e);
       }
-    });
+    };
+    onMounted(load);
     const here = location.origin;
-    return { net, here };
+    // L'administrateur a déjà l'adresse du Wi-Fi de la caisse dans la carte du haut
+    const shownUrls = computed(() => (net.value?.urls || []).filter((u) => !(u.hotspot && can('settings.manage'))));
+    return { net, here, can, load, shownUrls };
   },
   template: `
     <div class="stack loose" style="max-width:820px">
+      <Hotspot v-if="can('settings.manage')" @changed="load" />
       <Skeleton v-if="!net" :rows="3" />
       <template v-else>
         <div v-if="net.https" class="alert"><Icon name="shield" /><span>Connexion sécurisée (HTTPS) disponible : elle permet la <b>caméra</b> (scan des codes-barres, photos) et la <b>vente sans réseau</b>. À faire une seule fois par appareil : ouvrir l'adresse d'installation, installer le certificat du magasin, puis utiliser l'adresse sécurisée.</span></div>
-        <section class="panel" v-for="u in net.urls" :key="u.url">
+        <section class="panel" v-for="u in shownUrls" :key="u.url">
+          <div class="panel-head" v-if="u.hotspot"><h2>Par le Wi-Fi de la caisse</h2></div>
+          <div class="panel-head" v-else-if="net.urls.some((x) => x.hotspot)"><h2>Par le Wi-Fi de la box</h2></div>
           <div class="qr-card">
             <div class="qr" v-html="u.installQr || u.qr"></div>
             <div class="stack">
@@ -297,7 +416,8 @@ const Devices = {
                 <div class="xsmall faint">Ensuite, adresse de la caisse</div>
                 <div class="url-big">{{ u.secureUrl }}</div>
                 <ol class="steps">
-                  <li>Connectez le téléphone ou la tablette au <b>même Wi-Fi</b> que cet ordinateur.</li>
+                  <li v-if="u.hotspot">Connectez le téléphone ou la tablette au <b>Wi-Fi de la caisse</b>.</li>
+                  <li v-else>Connectez le téléphone ou la tablette au <b>même Wi-Fi</b> que cet ordinateur.</li>
                   <li>Scannez ce code avec l'appareil photo : la page d'installation explique comment installer le certificat (Android, iPhone).</li>
                   <li>Ouvrez ensuite l'adresse sécurisée et choisissez <b>« Ajouter à l'écran d'accueil »</b> dans le menu du navigateur.</li>
                 </ol>
@@ -306,7 +426,8 @@ const Devices = {
                 <div class="xsmall faint">Adresse à ouvrir sur les téléphones et tablettes</div>
                 <div class="url-big">{{ u.url }}</div>
                 <ol class="steps">
-                  <li>Connectez le téléphone ou la tablette au <b>même Wi-Fi</b> que cet ordinateur.</li>
+                  <li v-if="u.hotspot">Connectez le téléphone ou la tablette au <b>Wi-Fi de la caisse</b>.</li>
+                  <li v-else>Connectez le téléphone ou la tablette au <b>même Wi-Fi</b> que cet ordinateur.</li>
                   <li>Scannez ce code avec l'appareil photo, ou tapez l'adresse dans le navigateur (Chrome, Safari).</li>
                   <li>Dans le menu du navigateur, choisissez <b>« Ajouter à l'écran d'accueil »</b> : l'application s'ouvrira comme une appli.</li>
                 </ol>
@@ -321,7 +442,7 @@ const Devices = {
             <div><span>Appareils connectés en ce moment</span><span>{{ net.connected }}</span></div>
             <div><span>Adresse utilisée par cet appareil</span><span>{{ here }}{{ net.secure ? ' (sécurisée)' : '' }}</span></div>
           </div>
-          <p class="xsmall faint" style="margin-top:12px">Conseil : demandez à votre fournisseur Internet de « réserver » l'adresse IP de l'ordinateur serveur dans la box, pour qu'elle ne change pas.</p>
+          <p class="xsmall faint" style="margin-top:12px">Un téléphone n'arrive pas à ouvrir la caisse par le Wi-Fi de la box (« site inaccessible ») ? La box isole souvent les appareils entre eux (Wi-Fi invité, isolation). Utilisez le <b>Wi-Fi de la caisse</b> : son adresse ne change jamais. Avec la box, demandez à votre fournisseur Internet de « réserver » l'adresse IP de l'ordinateur serveur, pour qu'elle ne change pas.</p>
         </section>
       </template>
     </div>`,
